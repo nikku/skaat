@@ -23,8 +23,9 @@ export default [
     plugins: [
       copy({
         targets: [
-          { src: 'src/types.d.ts', dest: 'dist' }
-        ]
+          { src: 'src/**/*.d.ts', dest: 'dist' }
+        ],
+        flatten: false
       })
     ]
   }
