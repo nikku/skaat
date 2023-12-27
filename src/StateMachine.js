@@ -85,23 +85,29 @@ export default function StateMachine(options, start) {
     const paths = stateDefinition.paths;
 
     if (!paths) {
-      verbose && console.error(`next ERROR no paths transitions for state ${state}`);
+      const error = new Error(`no transitions from <${state}>`);
 
-      throw new Error(`no paths transitions for state ${state}`);
+      verbose && console.error('next ERROR', error);
+
+      throw error;
     }
 
     let transition = paths[nextState];
 
     if (!transition) {
-      verbose && console.error(`next ERROR no transition ${state} -> ${nextState}`);
+      const error = new Error(`no transition ${state} -> ${nextState}`);
 
-      throw new Error(`no transition ${state} -> ${nextState}`);
+      verbose && console.error('next ERROR', error);
+
+      throw error;
     }
 
     if (actor !== expectedActor) {
-      verbose && console.error(`next ERROR expected actor <${printActor(expectedActor)}>, found <${printActor(actor)}>`);
+      const error = new Error(`unexpected actor <${printActor(actor)}>, expected <${printActor(expectedActor)}>`);
 
-      throw new Error(`unexpected actor <${printActor(actor)}>`);
+      verbose && console.error('next ERROR', error);
+
+      throw error;
     }
 
     verbose && console.log(`take TRANSITION ${state} -> ${nextState}`);
