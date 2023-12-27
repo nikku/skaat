@@ -452,7 +452,7 @@ export default function Game(options, init) {
           return 'trick-complete';
         }
 
-        return [ 'ask-card', (player + 1) % players.length ];
+        return [ 'ask-card', getNextPlayer(players, player) ];
       } ],
 
       [ 'trick-complete', () => {
@@ -502,10 +502,12 @@ export default function Game(options, init) {
 
         const {
           player: _player,
-          game
+          game: {
+            suit
+          }
         } = state;
 
-        if (game.suit === Ramsch) {
+        if (suit === Ramsch) {
           throw new Error('cannot give up a game of Ramsch');
         }
 
@@ -579,4 +581,15 @@ export default function Game(options, init) {
   this.getResult = function() {
     return state.result;
   };
+}
+
+
+/**
+ * @param {Player[]} players
+ * @param {Player} player
+ *
+ * @return {Player} player
+ */
+function getNextPlayer(players, player) {
+  return (player + 1) % players.length;
 }
