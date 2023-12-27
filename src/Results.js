@@ -63,11 +63,11 @@ function sumTricks(tricks) {
 function calculateRamschResults(players, state) {
 
   const {
-    playerTricks,
+    tricksByPlayer,
     result
   } = state;
 
-  const trickPoints = playerTricks.map(sumTricks);
+  const trickPoints = tricksByPlayer.map(sumTricks);
 
   const skatPoints = state.skat.reduce(sumCards, 0);
 
@@ -98,7 +98,7 @@ function calculateNullResults(players, state) {
   const {
     game,
     player,
-    playerTricks
+    tricksByPlayer
   } = state;
 
   const {
@@ -109,7 +109,7 @@ function calculateNullResults(players, state) {
     result = {}
   } = state;
 
-  const outcome = result.outcome || playerTricks[player].length === 0 ? Win : Loss;
+  const outcome = result.outcome || tricksByPlayer[player].length === 0 ? Win : Loss;
 
   const modifierMap = {
     [ 0 ]: 23,
@@ -149,7 +149,7 @@ function calculateSuitResults(players, state) {
   const {
     game,
     player,
-    playerTricks
+    tricksByPlayer
   } = state;
 
   const {
@@ -171,7 +171,7 @@ function calculateSuitResults(players, state) {
   };
 
   // TODO: add remaining cards to player, if enemy gave up
-  const tricksValue = sumTricks(playerTricks[player]);
+  const tricksValue = sumTricks(tricksByPlayer[player]);
 
   const outcome = result.outcome || (
     modifiers & Schwarz && tricksValue < 120 ? Loss : (

@@ -84,27 +84,40 @@ export type Trick = PlayedCard[];
 
 export type State = {
 
-  // initialize
+  /**
+   * Player hands
+   */
   hands: Card[][];
+
+  /**
+   * Skat
+   */
   skat: Card[];
 
   initialHands: Card[][];
   initialSkat: Card[];
 
-  // bidding
+  /**
+   * (Partial) bidding
+   */
   bidding?: Partial<BiddingState>;
 
-  // playing
+  /**
+   * Announced game
+   */
   game?: Partial<GameState>;
 
   currentTrick: Trick;
   lastTrick: Trick;
 
-  playerTricks: Trick[][];
+  /**
+   * Current player (post bidding phase)
+   */
+  player?: Player;
+
+  tricksByPlayer: Trick[][];
 
   tricks: Trick[];
-
-  player?: Player;
 
   result?: Partial<Result>;
 };
