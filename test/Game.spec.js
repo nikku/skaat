@@ -186,7 +186,7 @@ describe('Game', function() {
       expect(game.state.player).to.eql(2);
 
       expect(game.state.lastTrick).to.eql(null);
-      expect(game.state.playerTricks).to.eql([
+      expect(game.state.tricksByPlayer).to.eql([
         [], [], []
       ]);
 
@@ -222,7 +222,7 @@ describe('Game', function() {
       // last winner starts next round
       const lastWinner = getTrickWinner(game.state.lastTrick, game.state.game.suit);
 
-      expect(game.state.playerTricks).to.eql(
+      expect(game.state.tricksByPlayer).to.eql(
         [ 0, 1, 2 ].map(p => p === lastWinner ? [
           game.state.lastTrick
         ] : [])

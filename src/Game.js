@@ -407,7 +407,7 @@ export default function Game(options, init) {
 
         state = {
           ...state,
-          playerTricks: players.map(p => []),
+          tricksByPlayer: players.map(p => []),
           currentTrick: [],
           lastTrick: null,
           tricks: []
@@ -469,7 +469,7 @@ export default function Game(options, init) {
         const winner = getTrickWinner(currentTrick, state.game.suit);
 
         const tricks = [ ...state.tricks, currentTrick ];
-        const playerTricks = state.playerTricks.map((tricks, player) => {
+        const tricksByPlayer = state.tricksByPlayer.map((tricks, player) => {
 
           if (player !== winner) {
             return tricks;
@@ -481,7 +481,7 @@ export default function Game(options, init) {
         state = {
           ...state,
           tricks,
-          playerTricks,
+          tricksByPlayer,
           currentTrick: [],
           lastTrick: currentTrick
         };
