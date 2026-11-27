@@ -6,6 +6,9 @@ All notable changes to [skaat](https://github.com/nikku/skaat) are documented he
 
 ___Note:__ Yet to be released changes appear here._
 
+* `FEAT`: support pluggable bot strategies
+* `FEAT`: add `Automa.reset()` to reuse bots across games
+* `FIX`: prevent bots from discarding the same card twice when putting the skat
 * `FIX`: include the expected actor in invalid-turn errors
 * `FIX`: include nested type declarations in the distribution
 

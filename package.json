@@ -26,7 +26,7 @@
     "lint:eslint": "eslint .",
     "lint:types": "tsc --pretty --noEmit",
     "generate-types": "bio-dts -r --outDir dist src",
-    "test": "mocha",
+    "test": "mocha 'test/**/*.spec.js'",
     "prepare": "run-s build"
   },
   "repository": {
