@@ -3,7 +3,6 @@
  * @typedef { import('./types').Card } Card
  * @typedef { import('./types').Suit } Suit
  *
- * @typedef { import('./types').GameState } GameState
  * @typedef { import('./types').GameStep } GameStep
  *
  * @typedef { import('./Game').default } Game
