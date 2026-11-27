@@ -55,7 +55,7 @@ export type Player = number;
 export type GameModifiers = number;
 export type GameStep = string;
 
-export type GameState = {
+export type DeclaredGame = {
   suit: Suit;
   modifiers: GameModifiers;
   jacks: number;
@@ -105,7 +105,7 @@ export type State = {
   /**
    * Announced game
    */
-  game?: Partial<GameState>;
+  game?: Partial<DeclaredGame>;
 
   currentTrick: Trick;
   lastTrick: Trick;

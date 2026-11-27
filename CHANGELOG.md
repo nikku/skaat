@@ -6,6 +6,14 @@ All notable changes to [skaat](https://github.com/nikku/skaat) are documented he
 
 ___Note:__ Yet to be released changes appear here._
 
+* `FIX`: include the expected actor in invalid-turn errors
+* `FIX`: include nested type declarations in the distribution
+
+### Breaking Changes
+
+* Rename `Game.state.playerTricks` to `Game.state.tricksByPlayer`.
+* Rename the `GameState` type to `DeclaredGame`.
+
 ## 0.3.1
 
 * `FIX`: mark as side-effect free
