@@ -2,7 +2,7 @@ import {
   Automa,
   Game,
   Win
-} from '../src/index.js';
+} from '../../src/index.js';
 
 
 describe('Automa', function() {
@@ -32,7 +32,9 @@ describe('Automa', function() {
 
       while (next) {
 
-        if (next[0] === 'end') {
+        const [ step, player ] = next;
+
+        if (step === 'end') {
           if (game.state.result.outcome === Win) {
             wins++;
           } else {
@@ -42,19 +44,22 @@ describe('Automa', function() {
           break;
         }
 
-        if (next[0] === 'ask-declare' && next[1] === null) {
-
+        if (step === 'ask-declare' && player === null) {
           passes++;
           break;
         }
-
-        const [ step, player ] = next;
 
         const automa = automas[player];
 
         const [ state, ...args ] = automa.next(game, step, player);
 
         next = game.next(state, player, ...args);
+
+        if (state === 'play-card' && game.state.currentTrick.length === 0) {
+          automas.forEach((bot, seat) => {
+            bot.observeTrick(game, seat, game.state.lastTrick);
+          });
+        }
       }
     }
   });

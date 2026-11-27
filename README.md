@@ -30,7 +30,7 @@ game.next('declare', 0, { suit: Clubs }); // [ 'ask-card', 1 ]
 ...
 ```
 
-The game loop enforces the rules of [Skat](https://en.wikipedia.org/wiki/Skat_%28card_game%29) and asks you for input as needed. You can provide input via human players [or bots](./test/AutomaSpec.js).
+The game loop enforces the rules of [Skat](https://en.wikipedia.org/wiki/Skat_%28card_game%29) and asks you for input as needed. You can provide input via human players [or bots](./test/automa/Automa.spec.js).
 
 
 ## Related
