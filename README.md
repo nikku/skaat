@@ -35,11 +35,11 @@ The game loop enforces the rules of [Skat](https://en.wikipedia.org/wiki/Skat_%2
 
 ## Bots
 
-You can use `Automa` to translate the game's requests into (scripted) player actions.
-Pass a strategy to customize bot decisions.
+`Automa` translates game requests into player actions.
+Pass a [strategy](./src/automa/types.d.ts) to customize each decision.
 
-Create one bot per seat you want to automate and notify all bots when a trick
-completes:
+Create one strategy instance per seat you want to automate and notify all bots
+of accepted public events:
 
 ```javascript
 import { Automa, DefaultStrategy, Game } from 'skaat';
@@ -61,21 +61,32 @@ while (step !== 'end') {
 
   const [ action, ...args ] = bots[player].next(game, step, player);
 
-  [ step, player ] = game.next(action, player, ...args);
+  const next = game.next(action, player, ...args);
+
+  if (action === 'bid' || action === 'ack' || action === 'pass') {
+    const observation = { player, action, bid: game.state.bidding.bid || null };
+
+    bots.forEach((bot, seat) => bot.observeBid(seat, observation));
+  }
+
+  if (action === 'declare') {
+    bots.forEach((bot, seat) => bot.observeDeclaration(game, seat));
+  }
 
   if (action === 'play-card' && game.state.currentTrick.length === 0) {
     bots.forEach((bot, seat) => {
       bot.observeTrick(game, seat, game.state.lastTrick);
     });
   }
+
+  [ step, player ] = next;
 }
 ```
 
-Deliver each completed trick exactly once to every bot, before the next decision,
-including the final trick before handling game end. Bots are responsible for
-remembering played cards; no accumulated history is supplied.
+Notify all bots, including those that passed, once per accepted event and before
+the next decision. Include the final trick; rejected actions produce no observation.
 
-Call `bot.reset()` before reusing a bot for another game.
+Call `bot.reset()` before another game.
 
 
 ## Related

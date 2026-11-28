@@ -7,6 +7,7 @@ import {
 } from '../types';
 
 export type EvaluatedHand = Game & {
+  /** Maximum bid; below 18 means pass. */
   value: number
 };
 
@@ -15,20 +16,36 @@ export type Game = {
   suit: Suit
 };
 
-export type Memory = Record<string, any>;
-
 export type EvaluationContext = {
   player: Player,
-  memory: Memory,
   /** Current bid, or null before bidding starts. */
-  bid: number | null,
-  /** Whether this bot has picked up the skat. */
-  pickedSkat: boolean
+  bid: number | null
 };
 
 export type EvaluateHandContext = EvaluationContext & {
   phase: 'bid' | 'ack' | 'declare' | 'discard'
 };
+
+export type ChooseBidContext = EvaluationContext & {
+  phase: 'bid'
+};
+
+export type AcknowledgeBidContext = EvaluationContext & {
+  phase: 'ack',
+  bid: number
+};
+
+export type ChooseDeclarationContext = EvaluationContext & {
+  phase: 'declare',
+  /** Whether the skat has been picked up, as recorded by the engine. */
+  pickedSkat: boolean,
+  /** Current skat, only after this player has seen it. */
+  skat?: Card[]
+};
+
+export type BidDecision = [ 'bid', number ] | [ 'pass' ];
+export type AcknowledgeDecision = [ 'ack' ] | [ 'pass' ];
+export type DeclarationDecision = [ 'pick-skat' ] | [ 'declare', Game ];
 
 export type DropSkatContext = EvaluationContext & {
   phase: 'discard'
@@ -41,36 +58,69 @@ export type ChooseCardContext = {
     player: Player
   },
   player: Player,
-  memory: Memory
+  /** Own discarded skat, only for the declarer after pickup. */
+  skat?: Card[]
 };
-
-export type StrategyReturnValue<T> = T | { value: T, memory: Memory };
 
 export type ObserveTrickContext = ChooseCardContext;
 
-/** Synchronous strategy methods. Treat all inputs as read-only. */
+export type ObserveBidContext = {
+  /** Observing player's seat. */
+  player: Player
+};
+
+export type BidObservation = {
+  /** Acting player's seat. */
+  player: Player,
+  action: 'bid' | 'ack' | 'pass',
+  /** Offered/acknowledged bid, or the current bid when passing. */
+  bid: number | null
+};
+
+export type ObserveDeclarationContext = ObserveBidContext;
+
+/** Accepted declaration, including engine-managed modifiers such as Hand. */
+export type DeclarationObservation = Game & {
+  player: Player
+};
+
+/**
+ * Treat inputs as read-only. Decisions must be legal and leave persistent state unchanged.
+ * Observation hooks update strategy-owned memory from accepted events.
+ */
 export interface Strategy {
 
   /**
-   * Evaluate a hand for bidding or declaration.
-   * `value` is the maximum bid; values below 18 mean pass.
-   * `Hand` requests playing without picking up the skat, when still possible.
+   * Return a legal bid (jumps allowed) or pass.
    */
-  evaluateHand(context: EvaluateHandContext, hand: Card[]) : StrategyReturnValue<EvaluatedHand>;
+  chooseBid(context: ChooseBidContext, hand: Card[]): BidDecision;
+
+  acknowledgeBid(context: AcknowledgeBidContext, hand: Card[]): AcknowledgeDecision;
+
+  /**
+   * Pickup and exchange may be repeated before declaration.
+   * Do not declare Hand; the engine tracks it.
+   */
+  chooseDeclaration(context: ChooseDeclarationContext, hand: Card[]): DeclarationDecision;
 
   /**
    * Return two distinct cards from the hand to discard.
    */
-  dropSkat(context: DropSkatContext, hand: Card[]): StrategyReturnValue<[ Card, Card ]>;
+  dropSkat(context: DropSkatContext, hand: Card[]): [ Card, Card ];
+
+  chooseCard(context: ChooseCardContext, hand: Card[], trick: Trick): Card;
 
   /**
-   * Return a legal card from the hand, following the current trick.
+   * Observe accepted auction actions, including own actions and actions after passing.
    */
-  chooseCard(context: ChooseCardContext, hand: Card[], trick: Trick): StrategyReturnValue<Card>;
+  observeBid(context: ObserveBidContext, observation: BidObservation): void;
 
-  /**
-   * Observe one completed trick, including the final trick of a game.
-   * Return undefined to retain memory, or { value: undefined, memory } to replace it.
-   */
-  observeTrick(context: ObserveTrickContext, trick: Trick): StrategyReturnValue<void>;
+  /** Observe the accepted declaration before the first card is played. */
+  observeDeclaration(context: ObserveDeclarationContext, observation: DeclarationObservation): void;
+
+  /** Observe a completed trick, including the final trick. */
+  observeTrick(context: ObserveTrickContext, trick: Trick): void;
+
+  /** Clear per-game state before reusing the strategy for another game. */
+  reset(): void;
 }

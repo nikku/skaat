@@ -55,6 +55,16 @@ describe('Automa', function() {
 
         next = game.next(state, player, ...args);
 
+        if (state === 'bid' || state === 'ack' || state === 'pass') {
+          const observation = { player, action: state, bid: game.state.bidding.bid || null };
+
+          automas.forEach((bot, seat) => bot.observeBid(seat, observation));
+        }
+
+        if (state === 'declare') {
+          automas.forEach((bot, seat) => bot.observeDeclaration(game, seat));
+        }
+
         if (state === 'play-card' && game.state.currentTrick.length === 0) {
           automas.forEach((bot, seat) => {
             bot.observeTrick(game, seat, game.state.lastTrick);
