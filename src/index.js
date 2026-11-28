@@ -20,33 +20,41 @@ export { Automa, DefaultStrategy } from './automa/index.js';
 
 /**
  * @typedef { import('./automa/types').Strategy } ImportedStrategy
- * @typedef { import('./automa/types').Memory } ImportedMemory
  * @typedef { import('./automa/types').EvaluatedHand } ImportedEvaluatedHand
  * @typedef { import('./automa/types').EvaluationContext } ImportedEvaluationContext
  * @typedef { import('./automa/types').EvaluateHandContext } ImportedEvaluateHandContext
+ * @typedef { import('./automa/types').ChooseBidContext } ImportedChooseBidContext
+ * @typedef { import('./automa/types').AcknowledgeBidContext } ImportedAcknowledgeBidContext
+ * @typedef { import('./automa/types').ChooseDeclarationContext } ImportedChooseDeclarationContext
+ * @typedef { import('./automa/types').BidDecision } ImportedBidDecision
+ * @typedef { import('./automa/types').AcknowledgeDecision } ImportedAcknowledgeDecision
+ * @typedef { import('./automa/types').DeclarationDecision } ImportedDeclarationDecision
  * @typedef { import('./automa/types').DropSkatContext } ImportedDropSkatContext
  * @typedef { import('./automa/types').ChooseCardContext } ImportedChooseCardContext
  * @typedef { import('./automa/types').ObserveTrickContext } ImportedObserveTrickContext
- */
-
-/**
- * @template T
- * @typedef { import('./automa/types').StrategyReturnValue<T> } ImportedStrategyReturnValue
+ * @typedef { import('./automa/types').ObserveBidContext } ImportedObserveBidContext
+ * @typedef { import('./automa/types').BidObservation } ImportedBidObservation
+ * @typedef { import('./automa/types').ObserveDeclarationContext } ImportedObserveDeclarationContext
+ * @typedef { import('./automa/types').DeclarationObservation } ImportedDeclarationObservation
  */
 
 // Indirect aliases keep bio-dts from removing these public type exports.
 /**
  * @typedef {ImportedStrategy} Strategy
- * @typedef {ImportedMemory} Memory
  * @typedef {ImportedEvaluatedHand} EvaluatedHand
  * @typedef {ImportedEvaluationContext} EvaluationContext
  * @typedef {ImportedEvaluateHandContext} EvaluateHandContext
+ * @typedef {ImportedChooseBidContext} ChooseBidContext
+ * @typedef {ImportedAcknowledgeBidContext} AcknowledgeBidContext
+ * @typedef {ImportedChooseDeclarationContext} ChooseDeclarationContext
+ * @typedef {ImportedBidDecision} BidDecision
+ * @typedef {ImportedAcknowledgeDecision} AcknowledgeDecision
+ * @typedef {ImportedDeclarationDecision} DeclarationDecision
  * @typedef {ImportedDropSkatContext} DropSkatContext
  * @typedef {ImportedChooseCardContext} ChooseCardContext
  * @typedef {ImportedObserveTrickContext} ObserveTrickContext
- */
-
-/**
- * @template T
- * @typedef {ImportedStrategyReturnValue<T>} StrategyReturnValue
+ * @typedef {ImportedObserveBidContext} ObserveBidContext
+ * @typedef {ImportedBidObservation} BidObservation
+ * @typedef {ImportedObserveDeclarationContext} ObserveDeclarationContext
+ * @typedef {ImportedDeclarationObservation} DeclarationObservation
  */

@@ -9,15 +9,19 @@
  * @typedef { import('./types').EvaluatedHand } EvaluatedHand
  *
  * @typedef { import('./types').EvaluateHandContext } EvaluateHandContext
+ * @typedef { import('./types').ChooseBidContext } ChooseBidContext
+ * @typedef { import('./types').AcknowledgeBidContext } AcknowledgeBidContext
+ * @typedef { import('./types').ChooseDeclarationContext } ChooseDeclarationContext
+ * @typedef { import('./types').BidDecision } BidDecision
+ * @typedef { import('./types').AcknowledgeDecision } AcknowledgeDecision
+ * @typedef { import('./types').DeclarationDecision } DeclarationDecision
  * @typedef { import('./types').DropSkatContext } DropSkatContext
  * @typedef { import('./types').ChooseCardContext } ChooseCardContext
  * @typedef { import('./types').ObserveTrickContext } ObserveTrickContext
- */
-
-/**
- * @template T
- *
- * @typedef { import('./types').StrategyReturnValue<T> } StrategyReturnValue
+ * @typedef { import('./types').ObserveBidContext } ObserveBidContext
+ * @typedef { import('./types').BidObservation } BidObservation
+ * @typedef { import('./types').ObserveDeclarationContext } ObserveDeclarationContext
+ * @typedef { import('./types').DeclarationObservation } DeclarationObservation
  */
 
 import {
@@ -38,8 +42,8 @@ import {
   Diamonds,
   Grand
 } from '../Constants.js';
-import { withMemory } from './Util.js';
 
+const BIDS = [ 18, 20, 22, 23, 24, 27, 30, 33, 35, 36, 40, 44, 46, 48, 50 ];
 
 /**
  * @type { Record<import('../types').Picture, number> }
@@ -76,10 +80,49 @@ const COLOR_GAME_CARD_VALUES = {
 export default class DefaultStrategy {
 
   /**
+   * @param {ChooseBidContext} context
+   * @param {Card[]} hand
+   * @return {BidDecision}
+   */
+  chooseBid(context, hand) {
+    const evaluation = this.evaluateHand(context, hand);
+    const bid = context.bid || 17;
+    const nextBid = BIDS.find(value => value > bid) || (bid + 5);
+
+    return evaluation.value >= nextBid ? [ 'bid', nextBid ] : [ 'pass' ];
+  }
+
+  /**
+   * @param {AcknowledgeBidContext} context
+   * @param {Card[]} hand
+   * @return {AcknowledgeDecision}
+   */
+  acknowledgeBid(context, hand) {
+    const evaluation = this.evaluateHand(context, hand);
+
+    return evaluation.value >= context.bid ? [ 'ack' ] : [ 'pass' ];
+  }
+
+  /**
+   * @param {ChooseDeclarationContext} context
+   * @param {Card[]} hand
+   * @return {DeclarationDecision}
+   */
+  chooseDeclaration(context, hand) {
+    const evaluation = this.evaluateHand(context, hand);
+
+    return evaluation.modifiers & Hand || context.pickedSkat
+      ? [ 'declare', { suit: evaluation.suit, modifiers: evaluation.modifiers & ~Hand } ]
+      : [ 'pick-skat' ];
+  }
+
+  /**
+   * `Hand` requests playing without picking up the skat.
+   *
    * @param { EvaluateHandContext } context
    * @param { Card[] } hand
    *
-   * @return { StrategyReturnValue<EvaluatedHand> }
+   * @return { EvaluatedHand }
    */
   evaluateHand(context, hand) {
 
@@ -150,17 +193,11 @@ export default class DefaultStrategy {
    * @param { DropSkatContext } context
    * @param { Card[] } hand
    *
-   * @return { StrategyReturnValue<[ Card, Card ]> }
+   * @return { [ Card, Card ] }
    */
   dropSkat(context, hand) {
 
-    const {
-      value: { suit },
-      memory
-    } = withMemory(
-      this.evaluateHand(context, hand),
-      context.memory
-    );
+    const { suit } = this.evaluateHand(context, hand);
 
     const skat = [];
 
@@ -178,7 +215,7 @@ export default class DefaultStrategy {
       skat.push(card);
     }
 
-    return withMemory(/** @type { [ Card, Card ] } */ (skat), memory);
+    return /** @type { [ Card, Card ] } */ (skat);
   }
 
   /**
@@ -186,7 +223,7 @@ export default class DefaultStrategy {
    * @param { Card[] } hand
    * @param { Trick } trick
    *
-   * @return { StrategyReturnValue<Card> } card
+   * @return { Card } card
    */
   chooseCard(context, hand, trick) {
 
@@ -208,9 +245,23 @@ export default class DefaultStrategy {
   /**
    * @param {ObserveTrickContext} context
    * @param {Trick} trick
-   * @return {StrategyReturnValue<void>}
    */
   observeTrick(context, trick) {}
+
+  /**
+   * @param {ObserveBidContext} context
+   * @param {BidObservation} observation
+   */
+  observeBid(context, observation) {}
+
+  /**
+   * @param {ObserveDeclarationContext} context
+   * @param {DeclarationObservation} observation
+   */
+  observeDeclaration(context, observation) {}
+
+  /** Clear state for a new game. */
+  reset() {}
 
   static instance() {
     return new DefaultStrategy();

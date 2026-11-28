@@ -5,96 +5,51 @@
  *
  * @typedef { import('../Game').default } Game
  *
- * @typedef { import('./types').Memory } Memory
  * @typedef { import('./types').Strategy } Strategy
+ * @typedef { import('./types').BidObservation } BidObservation
  */
-
-/* eslint "no-constant-condition": Off */
-
-import {
-  Hand
-} from '../Constants.js';
 
 import DefaultStrategy from './DefaultStrategy.js';
 
-import { withMemory } from './Util.js';
-
-const BIDS = [ 18, 20, 22, 23, 24, 27, 30, 33, 35, 36, 40, 44, 46, 48, 50 ];
-
+import { Hand } from '../Constants.js';
 
 /**
  * @constructor
  *
  * @param { Strategy } [strategy]
- * @param { Memory } [memory]
  */
-export default function Automa(
-    strategy = DefaultStrategy.instance(),
-    memory = {}
-) {
-
-  let pickedSkat = false;
+export default function Automa(strategy = DefaultStrategy.instance()) {
 
   /**
    * @param { Game } game
    * @param { GameStep } step
    * @param { Player } player
-   * @param { ...unknown } args
-   *
    * @return { [ GameStep, ...unknown[] ] } next step
    */
-  this.next = (game, step, player, ...args) => {
+  this.next = (game, step, player) => {
 
     switch (step) {
     case 'ask-declare': {
+      const pickedSkat = !(game.state.game.modifiers & Hand);
 
-      const {
-        value: result,
-        memory: newMemory
-      } = withMemory(
-        strategy.evaluateHand({
-          memory,
-          player,
-          phase: 'declare',
-          bid: game.state.bidding && game.state.bidding.bid || null,
-          pickedSkat
-        }, game.state.hands[player]),
-        memory
-      );
-
-      memory = newMemory;
-
-      if (result.modifiers & Hand || pickedSkat) {
-        return [ 'declare', {
-          suit: result.suit,
-          modifiers: result.modifiers & ~Hand
-        } ];
-      }
-
-      pickedSkat = true;
-
-      return [ 'pick-skat' ];
+      return strategy.chooseDeclaration({
+        player,
+        phase: 'declare',
+        bid: game.state.bidding && game.state.bidding.bid || null,
+        pickedSkat,
+        ...(pickedSkat ? { skat: game.state.skat } : {})
+      }, game.state.hands[player]);
     }
 
     case 'ask-skat': {
 
       const hand = game.state.hands[player];
 
-      const {
-        value: skat,
-        memory: newMemory
-      } = withMemory(
-        strategy.dropSkat({
-          memory,
-          player,
-          phase: 'discard',
-          bid: game.state.bidding && game.state.bidding.bid || null,
-          pickedSkat
-        }, hand),
-        memory
-      );
-
-      memory = newMemory;
+      const skat = strategy.dropSkat({
+        player,
+        phase: 'discard',
+        bid: game.state.bidding && game.state.bidding.bid || null
+      }, hand);
 
       return [ 'put-skat', skat ];
     }
@@ -109,27 +64,19 @@ export default function Automa(
       const currentTrick = game.state.currentTrick;
       const hand = game.state.hands[player];
 
-      const {
-        value: card,
-        memory: newMemory
-      } = withMemory(
-        strategy.chooseCard(
-          {
-            memory,
-            game: {
-              suit,
-              modifiers,
-              player: game.state.player
-            },
-            player
+      const card = strategy.chooseCard(
+        {
+          game: {
+            suit,
+            modifiers,
+            player: game.state.player
           },
-          hand,
-          currentTrick
-        ),
-        memory
+          player,
+          ...(player === game.state.player && !(modifiers & Hand) ? { skat: game.state.skat } : {})
+        },
+        hand,
+        currentTrick
       );
-
-      memory = newMemory;
 
       return [ 'play-card', card ];
     }
@@ -137,66 +84,51 @@ export default function Automa(
     case 'ask-ack': {
       const bid = game.state.bidding.bid;
 
-      const {
-        value: {
-          value
-        },
-        memory: newMemory
-      } = withMemory(
-        strategy.evaluateHand({
-          memory,
-          player,
-          phase: 'ack',
-          bid,
-          pickedSkat
-        }, game.state.hands[player]),
-        memory
-      );
-
-      memory = newMemory;
-
-      if (value >= bid) {
-        return [ 'ack' ];
-      }
-
-      return [ 'pass' ];
+      return strategy.acknowledgeBid({
+        player,
+        phase: 'ack',
+        bid
+      }, game.state.hands[player]);
     }
 
     case 'ask-bid': {
-      const bid = game.state.bidding.bid || 17;
-
-      const {
-        value: {
-          value
-        },
-        memory: newMemory
-      } = withMemory(
-        strategy.evaluateHand({
-          memory,
-          player,
-          phase: 'bid',
-          bid: game.state.bidding.bid || null,
-          pickedSkat
-        }, game.state.hands[player]),
-        memory
-      );
-
-      memory = newMemory;
-
-      const nextBid = increaseBid(bid, BIDS);
-
-      if (value >= nextBid) {
-        return [ 'bid', nextBid ];
-      }
-
-      return [ 'pass' ];
+      return strategy.chooseBid({
+        player,
+        phase: 'bid',
+        bid: game.state.bidding.bid || null
+      }, game.state.hands[player]);
     }
     }
   };
 
   /**
-   * Notify this bot once per completed trick, before requesting its next action.
-   * The host must also deliver the final trick before handling game end.
+   * Notify this bot of an accepted auction action.
+   *
+   * @param {Player} player Observing bot's seat.
+   * @param {BidObservation} observation Accepted public action and its actor.
+   */
+  this.observeBid = function(player, observation) {
+    strategy.observeBid({ player }, observation);
+  };
+
+  /**
+   * Notify this bot of the accepted declaration before card play.
+   *
+   * @param {Game} game
+   * @param {Player} player Observing bot's seat.
+   */
+  this.observeDeclaration = function(game, player) {
+    const { suit, modifiers } = game.state.game;
+
+    strategy.observeDeclaration({ player }, {
+      player: game.state.player,
+      suit,
+      modifiers
+    });
+  };
+
+  /**
+   * Notify this bot of a completed trick, including the final trick.
    *
    * @param {Game} game
    * @param {Player} player Bot seat, not the player who completed the trick.
@@ -205,36 +137,18 @@ export default function Automa(
   this.observeTrick = function(game, player, trick) {
     const { suit, modifiers } = game.state.game;
 
-    const result = withMemory(strategy.observeTrick({
+    strategy.observeTrick({
       player,
-      memory,
       game: {
         suit,
         modifiers,
         player: game.state.player
       }
-    }, trick), memory);
-
-    memory = result.memory;
+    }, trick);
   };
 
   this.reset = function() {
-    memory = {};
-    pickedSkat = false;
+    strategy.reset();
   };
 
-}
-
-
-
-// helpers ////////////
-
-/**
- * @param {number} bid
- * @param {number[]} bids
- *
- * @return {number}
- */
-function increaseBid(bid, bids) {
-  return bids.find(b => b > bid) || (bid + 5);
 }
