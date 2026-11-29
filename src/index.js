@@ -36,6 +36,8 @@ export { Automa, DefaultStrategy } from './automa/index.js';
  * @typedef { import('./automa/types').BidObservation } ImportedBidObservation
  * @typedef { import('./automa/types').ObserveDeclarationContext } ImportedObserveDeclarationContext
  * @typedef { import('./automa/types').DeclarationObservation } ImportedDeclarationObservation
+ * @typedef { import('./automa/types').ChooseSkatContext } ImportedChooseSkatContext
+ * @typedef { import('./automa/types').SkatDecision } ImportedSkatDecision
  * @typedef { import('./automa/types').SkatAction } ImportedSkatAction
  * @typedef { import('./automa/types').SkatObservation } ImportedSkatObservation
  * @typedef { import('./types').Observation } ImportedObservation
@@ -63,6 +65,8 @@ export { Automa, DefaultStrategy } from './automa/index.js';
  * @typedef {ImportedBidObservation} BidObservation
  * @typedef {ImportedObserveDeclarationContext} ObserveDeclarationContext
  * @typedef {ImportedDeclarationObservation} DeclarationObservation
+ * @typedef {ImportedChooseSkatContext} ChooseSkatContext
+ * @typedef {ImportedSkatDecision} SkatDecision
  * @typedef {ImportedSkatAction} SkatAction
  * @typedef {ImportedSkatObservation} SkatObservation
  * @typedef {ImportedObservation} Observation

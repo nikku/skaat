@@ -20,6 +20,7 @@ describe('bot strategies', function() {
     return {
       chooseBid: () => [ 'pass' ],
       acknowledgeBid: () => [ 'pass' ],
+      chooseSkat: () => [ 'pick-skat' ],
       chooseDeclaration: () => [ 'declare', { suit: Clubs, modifiers: NoModifiers } ],
       dropSkat: (context, hand) => [ hand[0], hand[1] ],
       chooseCard: (context, hand) => hand[0],
@@ -131,43 +132,33 @@ describe('bot strategies', function() {
 
   describe('pickup and declaration decisions', function() {
 
+    describe('before a declarer chooses a game', function() {
 
-    it('should allow repeated skat exchanges before declaration', function() {
-      const game = new Game();
-      const strategy = createStrategy();
-      const contexts = [];
+      it('should provide the prospective game to the pickup decision', function() {
 
-      strategy.chooseDeclaration = (context) => {
-        contexts.push(context);
+        // given
+        const strategy = createStrategy();
+        const contexts = [];
+        strategy.chooseSkat = (context) => {
+          contexts.push(context);
+          return [ 'pass-skat' ];
+        };
+        const bot = new Automa(strategy);
+        const game = new Game();
+        game.next('start');
+        game.next('pass', 2);
+        game.next('bid', 0, 18);
+        game.next('pass', 1);
 
-        return [ 'pick-skat' ];
-      };
-      const bot = new Automa(strategy);
+        // when
+        const decision = bot.next(game, 'ask-pick-skat', 0);
 
-      game.next('start');
-      game.next('pass', 2);
-      game.next('bid', 0, 48);
-      game.next('pass', 1);
-
-      for (let i = 0; i < 2; i++) {
-        const [ pickup ] = bot.next(game, 'ask-declare', 0);
-
-        expect(game.next(pickup, 0).request).to.eql([ 'ask-skat', 0 ]);
-        expect(game.state.hands[0]).to.have.length(12);
-        const [ discard, cards ] = bot.next(game, 'ask-skat', 0);
-
-        expect(game.next(discard, 0, cards).request).to.eql([ 'ask-declare', 0 ]);
-        expect(game.state.hands[0]).to.have.length(10);
-        expect(() => game.next(discard, 0, cards)).to.throw('no transition');
-      }
-
-      expect(contexts[0]).to.eql({ player: 0, phase: 'declare', bid: 48, pickedSkat: false });
-      expect(contexts[1]).to.include({ player: 0, phase: 'declare', bid: 48, pickedSkat: true });
-
-      strategy.chooseDeclaration = () => [ 'declare', { suit: Clubs, modifiers: NoModifiers } ];
-      const [ declare, declaration ] = bot.next(game, 'ask-declare', 0);
-
-      expect(game.next(declare, 0, declaration).request).to.eql([ 'ask-card', 1 ]);
+        // then
+        expect(decision).to.eql([ 'pass-skat' ]);
+        expect(contexts).to.eql([
+          { player: 0, phase: 'pickup', bid: 18, game: { suit: null, modifiers: Hand, player: 0 } }
+        ]);
+      });
     });
 
 
@@ -187,6 +178,38 @@ describe('bot strategies', function() {
     });
 
 
+    it('should choose Hand through the pickup decision, not declaration', function() {
+
+      // given
+      const game = new Game();
+      const strategy = new DefaultStrategy();
+      const phases = [];
+
+      strategy.evaluateHand = (context) => {
+        phases.push(context.phase);
+        return { suit: Null, modifiers: Hand, value: 35 };
+      };
+      const bot = new Automa(strategy);
+      game.next('start');
+      game.next('pass', 2);
+      game.next('bid', 0, 35);
+      game.next('pass', 1);
+
+      // when
+      const [ action ] = bot.next(game, 'ask-pick-skat', 0);
+
+      game.next(action, 0);
+      const [ declaration, value ] = bot.next(game, 'ask-declare', 0);
+      game.next(declaration, 0, value);
+
+      // then
+      expect(action).to.equal('pass-skat');
+      expect(value).to.eql({ suit: Null, modifiers: 0 });
+      expect(game.state.game.modifiers).to.equal(Hand);
+      expect(phases).to.eql([ 'pickup', 'declare' ]);
+    });
+
+
     it('should not remember a proposed pickup that the engine rejects', function() {
 
       // given
@@ -202,12 +225,12 @@ describe('bot strategies', function() {
       game.next('pass', 1);
 
       // when
-      const [ pickup ] = bot.next(game, 'ask-declare', 0);
+      const [ pickup ] = bot.next(game, 'ask-pick-skat', 0);
 
       // then
       expect(pickup).to.equal('pick-skat');
       expect(() => game.next(pickup, 1)).to.throw('unexpected actor');
-      expect(bot.next(game, 'ask-declare', 0)).to.eql([ 'pick-skat' ]);
+      expect(bot.next(game, 'ask-pick-skat', 0)).to.eql([ 'pick-skat' ]);
     });
 
 
@@ -222,7 +245,7 @@ describe('bot strategies', function() {
       game.next('pass', 2);
       game.next('bid', 0, 24);
       game.next('pass', 1);
-      const [ pickup ] = bot.next(game, 'ask-declare', 0);
+      const [ pickup ] = bot.next(game, 'ask-pick-skat', 0);
 
       // when
       game.next(pickup, 0);
@@ -235,6 +258,42 @@ describe('bot strategies', function() {
         'declare', { suit: Clubs, modifiers: NoModifiers }
       ]);
       expect(game.state.game.modifiers & Hand).to.equal(0);
+    });
+
+
+    it('should provide the prospective game to declaration after pickup', function() {
+
+      // given
+      const game = new Game();
+      const strategy = createStrategy();
+      const contexts = [];
+
+      strategy.chooseDeclaration = (context) => {
+        contexts.push(context);
+
+        return [ 'declare', { suit: Clubs, modifiers: NoModifiers } ];
+      };
+      const bot = new Automa(strategy);
+
+      game.next('start');
+      game.next('pass', 2);
+      game.next('bid', 0, 48);
+      game.next('pass', 1);
+
+      const [ pickup ] = bot.next(game, 'ask-pick-skat', 0);
+      game.next(pickup, 0);
+      const [ discard, cards ] = bot.next(game, 'ask-skat', 0);
+      game.next(discard, 0, cards);
+
+      // when
+      const [ declare, declaration ] = bot.next(game, 'ask-declare', 0);
+      const { request } = game.next(declare, 0, declaration);
+
+      // then
+      expect(contexts).to.eql([
+        { player: 0, phase: 'declare', bid: 48, game: { suit: null, modifiers: NoModifiers, player: 0 } }
+      ]);
+      expect(request).to.eql([ 'ask-card', 1 ]);
     });
 
 
@@ -262,6 +321,113 @@ describe('bot strategies', function() {
     });
 
 
+    describe('when the declarer plays Hand', function() {
+
+      let game, bot, contexts;
+
+      beforeEach(function() {
+        const strategy = createStrategy();
+        contexts = [];
+        strategy.chooseDeclaration = (context) => {
+          contexts.push(context);
+          return [ 'declare', { suit: Clubs, modifiers: NoModifiers } ];
+        };
+        strategy.chooseCard = (context, hand) => {
+          contexts.push(context);
+          return hand[0];
+        };
+        bot = new Automa(strategy);
+        game = new Game();
+        game.next('start');
+        game.next('pass', 2);
+        game.next('pass', 0);
+        game.next('bid', 1, 18);
+        game.next('pass-skat', 1);
+      });
+
+
+      it('should expose Hand to the declaration decision', function() {
+
+        // given
+        const player = 1;
+
+        // when
+        bot.next(game, 'ask-declare', player);
+
+        // then
+        expect(contexts).to.have.length(1);
+        expect(contexts[0].game.modifiers & Hand).to.equal(Hand);
+      });
+
+
+      it('should expose Hand to the card decision', function() {
+
+        // given
+        game.next('declare', 1, { suit: Clubs });
+
+        // when
+        bot.next(game, 'ask-card', 1);
+
+        // then
+        expect(contexts).to.have.length(1);
+        expect(contexts[0].game.modifiers & Hand).to.equal(Hand);
+      });
+    });
+
+
+    describe('when the declarer exchanged the skat', function() {
+
+      let game, bot, contexts;
+
+      beforeEach(function() {
+        const strategy = createStrategy();
+        contexts = [];
+        strategy.chooseDeclaration = (context) => {
+          contexts.push(context);
+          return [ 'declare', { suit: Clubs, modifiers: NoModifiers } ];
+        };
+        strategy.chooseCard = (context, hand) => {
+          contexts.push(context);
+          return hand[0];
+        };
+        bot = new Automa(strategy);
+        game = new Game();
+        game.next('start');
+        game.next('pass', 2);
+        game.next('pass', 0);
+        game.next('bid', 1, 18);
+        game.next('pick-skat', 1);
+        game.next('put-skat', 1, game.state.hands[1].slice(0, 2));
+      });
+
+
+      it('should expose the removed Hand modifier to the declaration decision', function() {
+
+        // given
+        const player = 1;
+
+        // when
+        bot.next(game, 'ask-declare', player);
+
+        // then
+        expect(contexts).to.have.length(1);
+        expect(contexts[0].game.modifiers & Hand).to.equal(0);
+      });
+
+
+      it('should expose the removed Hand modifier to the card decision', function() {
+
+        // given
+        game.next('declare', 1, { suit: Clubs });
+
+        // when
+        bot.next(game, 'ask-card', 1);
+
+        // then
+        expect(contexts).to.have.length(1);
+        expect(contexts[0].game.modifiers & Hand).to.equal(0);
+      });
+    });
   });
 
 
@@ -455,7 +621,7 @@ describe('bot strategies', function() {
       act(game, bots, 'bid', 0, 24);
       act(game, bots, 'ack', 1);
       act(game, bots, 'bid', 0, 30);
-      expect(act(game, bots, 'pass', 1)).to.eql([ 'ask-declare', 0 ]);
+      expect(act(game, bots, 'pass', 1)).to.eql([ 'ask-pick-skat', 0 ]);
 
       // then
       heard.forEach(observations => {
@@ -531,6 +697,7 @@ describe('bot strategies', function() {
       act(game, bots, 'pass', 2);
       act(game, bots, 'bid', 0, 24);
       act(game, bots, 'pass', 1);
+      act(game, bots, 'pass-skat', 0);
 
       // when
       expect(act(game, bots, 'declare', 0, { suit: Clubs })).to.eql([ 'ask-card', 1 ]);
@@ -559,6 +726,7 @@ describe('bot strategies', function() {
         act(game, bots, 'pass', 2);
         act(game, bots, 'bid', 0, 24);
         act(game, bots, 'pass', 1);
+        act(game, bots, 'pass-skat', 0);
 
         // when
         const declare = () => act(game, bots, 'declare', 0, { suit: Clubs, modifiers: Hand });
@@ -732,6 +900,7 @@ describe('bot strategies', function() {
       act(game, bots, 'pass', 2);
       act(game, bots, 'bid', 0, 18);
       act(game, bots, 'pass', 1);
+      act(game, bots, 'pass-skat', 0);
       let next = act(game, bots, 'declare', 0, { suit: Clubs });
 
       // when
@@ -768,6 +937,7 @@ describe('bot strategies', function() {
       act(game, bots, 'pass', 2);
       act(game, bots, 'bid', 0, 18);
       act(game, bots, 'pass', 1);
+      act(game, bots, 'pass-skat', 0);
       game.state.hands = [ [ '♣A' ], [ '♣7' ], [ '♣8' ] ];
       let next = act(game, bots, 'declare', 0, { suit: Null });
 
@@ -792,6 +962,7 @@ function discardContext() {
   return {
     player: 0,
     phase: 'discard',
-    bid: 18
+    bid: 18,
+    game: { suit: null, modifiers: 0, player: 0 }
   };
 }

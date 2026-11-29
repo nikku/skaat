@@ -95,7 +95,7 @@ export type ObservedGame = {
 export type Observation =
   | { type: 'deal'; cards: Card[] }
   | { type: 'bid' | 'ack' | 'pass'; actor: Player; bid: number | null }
-  | { type: 'pick-skat' | 'put-skat'; actor: Player; cards?: Card[] }
+  | { type: 'pick-skat' | 'pass-skat' | 'put-skat'; actor: Player; cards?: Card[] }
   | { type: 'declare'; actor: Player | null; game: ObservedGame }
   | { type: 'play-card'; actor: Player; card: Card }
   | { type: 'trick-complete'; game: ObservedGame; trick: Trick }
@@ -139,7 +139,7 @@ export type State = {
   lastTrick: Trick;
 
   /**
-   * Current player (post bidding phase)
+   * Declarer after bidding, or null if everyone passed.
    */
   player?: Player | null;
 

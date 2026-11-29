@@ -274,47 +274,24 @@ export default function Game(options, init) {
         state = {
           ...state,
           game: {
-            modifiers: Hand
+            modifiers: leader === null ? 0 : Hand
           },
           player: leader
         };
 
-        return [ 'ask-declare', leader ];
+        return [ leader === null ? 'ask-declare' : 'ask-pick-skat', leader ];
       } ],
 
-      [ 'ask-declare', 'pick-skat', (/** @type {Player} */ player) => {
+      [ 'ask-pick-skat', 'pick-skat', pickupSkat ],
 
-        const {
-          skat,
-          hands,
-          game
-        } = state;
-
-        const updatedHands = hands.slice();
-
-        updatedHands[player] = updatedHands[player].concat(skat);
-
-        state = {
-          ...state,
-          game: {
-            ...game,
-            modifiers: game.modifiers & ~Hand
-          },
-          hands: updatedHands,
-          skat
-        };
-
-        return [ 'ask-skat', player ];
+      [ 'ask-pick-skat', 'pass-skat', (/** @type {Player} */ player) => {
+        return [ 'ask-declare', player ];
       } ],
 
       [ 'ask-skat', 'put-skat', (
           /** @type {Player} */ player,
           /** @type {Card[]} */ skat,
       ) => {
-
-        const {
-          hands
-        } = state;
 
         if (skat.length !== 2) {
           throw new Error('must put two cards to skat');
@@ -323,21 +300,15 @@ export default function Game(options, init) {
           throw new Error('must put two distinct cards to skat');
         }
 
-        const updatedHands = hands.slice();
-
-        const playerHand = updatedHands[player];
-
-        if (skat.some(card => !playerHand.includes(card))) {
+        const hand = state.hands[player];
+        if (skat.some(card => !hand.includes(card))) {
           throw new Error('cannot drop what is not on your hand');
         }
 
-        updatedHands[player] = playerHand.filter(card => !skat.includes(card));
+        const hands = state.hands.slice();
+        hands[player] = hand.filter(card => !skat.includes(card));
 
-        state = {
-          ...state,
-          hands: updatedHands,
-          skat: skat.slice()
-        };
+        state = { ...state, hands, skat: skat.slice() };
 
         return [ 'ask-declare', player ];
       } ],
@@ -359,6 +330,10 @@ export default function Game(options, init) {
 
         if (!AllSuits.includes(suit)) {
           throw new Error(`unknown suit <${suit}>`);
+        }
+
+        if (player === null) {
+          throw new Error('declaration requires a player');
         }
 
         let declarationModifiers = declaration.modifiers || 0;
@@ -548,6 +523,24 @@ export default function Game(options, init) {
   // API ///////////////////////
 
   /**
+   * @param {Player} player
+   * @return {[string, Player]}
+   */
+  function pickupSkat(player) {
+    const { game, skat } = state;
+    const hands = state.hands.slice();
+    hands[player] = hands[player].concat(skat);
+
+    state = {
+      ...state,
+      hands,
+      game: { ...game, modifiers: game.modifiers & ~Hand }
+    };
+
+    return [ 'ask-skat', player ];
+  }
+
+  /**
    * @param { [ step: GameStep ] | [ step: GameStep, player: Player | null, ...unknown[] ] } args
    *
    * @return {import('./types').Transition}
@@ -572,6 +565,8 @@ export default function Game(options, init) {
   // expose state //////////////
 
   /**
+   * Authoritative controller state, not a player view.
+   *
    * @type { Partial<State> }
    */
   this.state = state;

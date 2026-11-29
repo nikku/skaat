@@ -114,7 +114,7 @@ describe('Observations', function() {
           { type: 'bid', actor: 0, bid: 24 },
           { type: 'pass', actor: 2, bid: 24 }
         ]));
-        expect(request).to.eql([ 'ask-declare', 0 ]);
+        expect(request).to.eql([ 'ask-pick-skat', 0 ]);
       });
 
 
@@ -139,7 +139,7 @@ describe('Observations', function() {
           { type: 'ack', actor: 1, bid: 24 },
           { type: 'pass', actor: 0, bid: 24 }
         ]));
-        expect(request).to.eql([ 'ask-declare', 1 ]);
+        expect(request).to.eql([ 'ask-pick-skat', 1 ]);
       });
 
 
@@ -224,6 +224,19 @@ describe('Observations', function() {
     });
 
 
+    it('should distinguish passing the skat from passing in the auction', function() {
+
+      // given
+      const game = wonAuction();
+
+      // when
+      const transition = game.next('pass-skat', 0);
+
+      // then
+      expect(transition.request).to.eql([ 'ask-declare', 0 ]);
+      expect(transition.observations).to.eql([ 0, 1, 2 ].map(player =>
+        [ { type: 'pass-skat', actor: 0 }, player ]));
+    });
   });
 
 
@@ -233,6 +246,7 @@ describe('Observations', function() {
 
       // given
       const game = wonAuction();
+      game.next('pass-skat', 0);
 
       // when
       const transition = game.next('declare', 0, { suit: Clubs });
@@ -301,6 +315,7 @@ describe('Observations', function() {
 
       // given
       const game = wonAuction();
+      game.next('pass-skat', 0);
       game.state.hands = [ [ '♣A' ], [ '♣7' ], [ '♣8' ] ];
       game.next('declare', 0, { suit: Null });
 
@@ -418,6 +433,7 @@ function wonAuction() {
 
 function declaredGame() {
   const game = wonAuction();
+  game.next('pass-skat', 0);
   game.next('declare', 0, { suit: Grand });
   return game;
 }

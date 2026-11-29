@@ -24,7 +24,7 @@ export type EvaluationContext = {
 };
 
 export type EvaluateHandContext = EvaluationContext & {
-  phase: 'bid' | 'ack' | 'declare' | 'discard'
+  phase: 'bid' | 'ack' | 'declare' | 'pickup' | 'discard'
 };
 
 export type ChooseBidContext = EvaluationContext & {
@@ -36,26 +36,37 @@ export type AcknowledgeBidContext = EvaluationContext & {
   bid: number
 };
 
-export type ChooseDeclarationContext = EvaluationContext & {
-  phase: 'declare',
-  /** Whether the skat has been picked up, as recorded by the engine. */
-  pickedSkat: boolean
+export type ChooseDeclarationContext = Omit<ChooseSkatContext, 'phase'> & {
+  phase: 'declare'
 };
 
 export type BidDecision = [ 'bid', number ] | [ 'pass' ];
 export type AcknowledgeDecision = [ 'ack' ] | [ 'pass' ];
-export type DeclarationDecision = [ 'pick-skat' ] | [ 'declare', Game ];
+export type DeclarationDecision = [ 'declare', Game ];
 
-export type SkatAction = 'pick-skat' | 'put-skat';
+export type SkatDecision = [ 'pick-skat' ] | [ 'pass-skat' ];
+
+export type ChooseSkatContext = EvaluationContext & {
+  phase: 'pickup',
+  game: {
+    /** Prospective suit; null while the declarer's game is undecided. */
+    suit: Suit | null,
+    modifiers: GameModifiers,
+    /** Declarer, or null for Ramsch. */
+    player: Player | null
+  }
+};
+
+export type SkatAction = 'pick-skat' | 'put-skat' | 'pass-skat';
 
 export type SkatObservation = {
-  player: Player | null,
+  player: Player,
   action: SkatAction,
   /** Received or discarded cards, visible only to the acting player. */
   cards?: Card[]
 };
 
-export type DropSkatContext = EvaluationContext & {
+export type DropSkatContext = Omit<ChooseSkatContext, 'phase'> & {
   phase: 'discard'
 };
 
@@ -67,12 +78,12 @@ export type ChooseCardContext = {
 export type ObserveTrickContext = ChooseCardContext;
 
 export type ObserveBidContext = {
-  /** Observing player's seat. */
+  /** Observing player. */
   player: Player
 };
 
 export type BidObservation = {
-  /** Acting player's seat. */
+  /** Acting player. */
   player: Player,
   action: 'bid' | 'ack' | 'pass',
   /** Offered/acknowledged bid, or the current bid when passing. */
@@ -86,7 +97,7 @@ export type DeclarationObservation = ObservedGame;
 
 /**
  * Treat inputs as read-only. Decisions must be legal and leave persistent state unchanged.
- * Observation hooks update strategy-owned memory from accepted events.
+ * Observation hooks receive accepted events; strategies may remember them.
  */
 export interface Strategy {
 
@@ -98,10 +109,13 @@ export interface Strategy {
   acknowledgeBid(context: AcknowledgeBidContext, hand: Card[]): AcknowledgeDecision;
 
   /**
-   * Pickup and exchange may be repeated before declaration.
-   * Do not declare Hand; the engine tracks it.
+   * Declare after the pickup decision and any discard are complete.
+   * Do not declare Hand; the engine tracks it from the pickup decision.
    */
   chooseDeclaration(context: ChooseDeclarationContext, hand: Card[]): DeclarationDecision;
+
+  /** Decide whether pickup improves the prospective game, without seeing the skat. */
+  chooseSkat(context: ChooseSkatContext, hand: Card[]): SkatDecision;
 
   /**
    * Return two distinct cards from the hand to discard.
