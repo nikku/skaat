@@ -86,6 +86,30 @@ export type PlayedCard = [ Player, Card ];
 
 export type Trick = PlayedCard[];
 
+export type ObservedGame = {
+  suit: Suit;
+  modifiers: GameModifiers;
+  player: Player | null;
+};
+
+export type Observation =
+  | { type: 'deal'; cards: Card[] }
+  | { type: 'bid' | 'ack' | 'pass'; actor: Player; bid: number | null }
+  | { type: 'pick-skat' | 'put-skat'; actor: Player; cards?: Card[] }
+  | { type: 'declare'; actor: Player | null; game: ObservedGame }
+  | { type: 'play-card'; actor: Player; card: Card }
+  | { type: 'trick-complete'; game: ObservedGame; trick: Trick }
+  | { type: 'give-up'; actor: Player }
+  | { type: 'end'; result: Result };
+
+export type AddressedObservation = [ observation: Observation, player: Player ];
+
+export type Transition = {
+  request: [ step: GameStep, actor: Player | null ];
+  observations: AddressedObservation[];
+};
+
+/** Authoritative controller state, including private cards and history. */
 export type State = {
 
   /**
@@ -117,7 +141,7 @@ export type State = {
   /**
    * Current player (post bidding phase)
    */
-  player?: Player;
+  player?: Player | null;
 
   tricksByPlayer: Trick[][];
 

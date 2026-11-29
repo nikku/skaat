@@ -8,6 +8,7 @@ ___Note:__ Yet to be released changes appear here._
 
 * `FEAT`: support pluggable bot strategies
 * `FEAT`: add `Automa.reset()` to reuse bots across games
+* `FEAT`: return addressed, player-visible observation snapshots from the core
 * `FIX`: apply Contra, Re and Bock multipliers without counting partial modifier masks
 * `FIX`: preserve Null surrender outcomes
 * `FIX`: include skat points in suit and Grand results
@@ -22,6 +23,9 @@ ___Note:__ Yet to be released changes appear here._
 ### Breaking Changes
 
 * `Result.player` identifies the declarer and is `null` for Ramsch variants.
+* `Game.next()` returns `{ request, observations }`; observations are `[ observation, player ]` pairs.
+* Replace `Automa.observeBid`, `observeDeclaration`, and `observeTrick` with `observe(observation, player)`.
+* Remove `skat` from decision contexts; discarded cards are delivered through observations.
 * Rename `Game.state.playerTricks` to `Game.state.tricksByPlayer`.
 * Rename the `GameState` type to `DeclaredGame`.
 

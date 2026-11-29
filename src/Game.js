@@ -24,6 +24,7 @@ import {
 
 
 import StateMachine from './StateMachine.js';
+import createObservations from './Observations.js';
 
 /**
  * @typedef { import('./types').Card } Card
@@ -547,20 +548,25 @@ export default function Game(options, init) {
   // API ///////////////////////
 
   /**
-   * @param { [ step: GameStep ] | [ step: GameStep, player: Player, ...unknown[] ] } args
+   * @param { [ step: GameStep ] | [ step: GameStep, player: Player | null, ...unknown[] ] } args
    *
-   * @return { [ step: GameStep, actor: Player | null ] }
+   * @return {import('./types').Transition}
    */
   this.next = function(...args) {
+    const before = state;
 
     // @ts-ignore-error
-    const result = stateMachine.next(...args);
+    const request = stateMachine.next(...args);
 
-    const [ next, actor ] = result;
+    const [ step, actor ] = request;
 
-    verbose && console.log(`req ${next} <${ typeof actor !== 'undefined' ? actor : 'null'}>`);
+    verbose && console.log(`req ${step} <${ typeof actor !== 'undefined' ? actor : 'null'}>`);
 
-    return result;
+    const [ action, player = null, ...params ] = args;
+    return {
+      request,
+      observations: createObservations(players, action, player, params, before, state)
+    };
   };
 
   // expose state //////////////

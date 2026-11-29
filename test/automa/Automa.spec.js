@@ -4,6 +4,8 @@ import {
   Win
 } from '../../src/index.js';
 
+import { expect } from '../chai.js';
+
 
 describe('Automa', function() {
 
@@ -28,11 +30,18 @@ describe('Automa', function() {
         new Automa()
       ];
 
-      let next = game.next('start');
+      let action = 'start';
+      let player = null;
+      let args = [];
 
-      while (next) {
+      // when
+      while (action) {
+        const { request, observations } = game.next(action, player, ...args);
+        for (const [ observation, recipient ] of observations) {
+          automas[recipient].observe(observation, recipient);
+        }
 
-        const [ step, player ] = next;
+        const [ step, actor ] = request;
 
         if (step === 'end') {
           if (game.state.result.outcome === Win) {
@@ -44,34 +53,24 @@ describe('Automa', function() {
           break;
         }
 
-        if (step === 'ask-declare' && player === null) {
+        if (actor === null) {
+          expect(step).to.equal('ask-declare');
           passes++;
           break;
         }
 
-        const automa = automas[player];
+        [ action, ...args ] = automas[actor].next(game, step, actor);
+        player = actor;
+      }
 
-        const [ state, ...args ] = automa.next(game, step, player);
-
-        next = game.next(state, player, ...args);
-
-        if (state === 'bid' || state === 'ack' || state === 'pass') {
-          const observation = { player, action: state, bid: game.state.bidding.bid || null };
-
-          automas.forEach((bot, seat) => bot.observeBid(seat, observation));
-        }
-
-        if (state === 'declare') {
-          automas.forEach((bot, seat) => bot.observeDeclaration(game, seat));
-        }
-
-        if (state === 'play-card' && game.state.currentTrick.length === 0) {
-          automas.forEach((bot, seat) => {
-            bot.observeTrick(game, seat, game.state.lastTrick);
-          });
-        }
+      // then
+      if (game.getResult()) {
+        expect(game.getResult().points).to.have.length(3);
+      } else {
+        expect(game.state.player).to.equal(null);
       }
     }
   });
+
 
 });

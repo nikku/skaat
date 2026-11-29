@@ -21,72 +21,62 @@ import { Game, Clubs } from 'skaat';
 
 const game = new Game();
 
-game.next('start'); // [ 'ask-bid', 2 ]
-game.next('pass', 2); // [ 'ask-bid', 0 ]
-game.next('bid', 0, 24); // [ 'ask-ack', 1 ]
-game.next('pass', 1); // [ 'ask-declare', 0 ]
-game.next('declare', 0, { suit: Clubs }); // [ 'ask-card', 1 ]
+game.next('start'); // { request: [ 'ask-bid', 2 ] }
+game.next('pass', 2); // { request: [ 'ask-bid', 0 ] }
+game.next('bid', 0, 24); // { request: [ 'ask-ack', 1 ] }
+game.next('pass', 1); // { request: [ 'ask-declare', 0 ] }
+game.next('declare', 0, { suit: Clubs }); // { request: [ 'ask-card', 1 ] }
 
 ...
 ```
 
-The game loop enforces the rules of [Skat](https://en.wikipedia.org/wiki/Skat_%28card_game%29) and asks you for input as needed. You can provide input via human players [or bots](./test/automa/Automa.spec.js).
+The engine enforces the rules and returns `{ request, observations }`.
+Route `request` (`[ step, player ]`) to the requested player and deliver the
+addressed observations before their next decision. `game.state` includes private
+cards; do not expose it as a player view.
+
+After all-pass, `[ 'ask-declare', null ]` leaves the decision to the controller.
 
 
 ## Bots
 
-`Automa` translates game requests into player actions.
-Pass a [strategy](./src/automa/types.d.ts) to customize each decision.
-
-Create one strategy instance per seat you want to automate and notify all bots
-of accepted public events:
+`Automa` adapts requests and accepted actions to a
+[strategy](./src/automa/types.d.ts). The controller owns execution and delivery:
 
 ```javascript
-import { Automa, DefaultStrategy, Game } from 'skaat';
+import { Automa, Game } from 'skaat';
 
 const game = new Game();
-const bots = [
-  new Automa(new DefaultStrategy()), // replace with your own strategy.
-  new Automa(),
-  new Automa()
-];
+const bots = [ new Automa(), new Automa(), new Automa() ];
 
-let [ step, player ] = game.next('start');
-
-while (step !== 'end') {
-  // The host decides what to do when everyone passes.
-  if (step === 'ask-declare' && player === null) {
-    break;
+function submit(action, actor = null, ...args) {
+  const { request, observations } = game.next(action, actor, ...args);
+  for (const [ observation, player ] of observations) {
+    bots[player].observe(observation, player);
   }
-
-  const [ action, ...args ] = bots[player].next(game, step, player);
-
-  const next = game.next(action, player, ...args);
-
-  if (action === 'bid' || action === 'ack' || action === 'pass') {
-    const observation = { player, action, bid: game.state.bidding.bid || null };
-
-    bots.forEach((bot, seat) => bot.observeBid(seat, observation));
-  }
-
-  if (action === 'declare') {
-    bots.forEach((bot, seat) => bot.observeDeclaration(game, seat));
-  }
-
-  if (action === 'play-card' && game.state.currentTrick.length === 0) {
-    bots.forEach((bot, seat) => {
-      bot.observeTrick(game, seat, game.state.lastTrick);
-    });
-  }
-
-  [ step, player ] = next;
+  return request;
 }
+
+let [ request, player ] = submit('start');
+
+while (request !== 'end') {
+  let decision;
+
+  if (player === null) {
+    // Controller policy: stop after all-pass.
+    break;
+  } else {
+    decision = bots[player].next(game, request, player);
+  }
+
+  const [ action, ...args ] = decision;
+  [ request, player ] = submit(action, player, ...args);
+}
+
+console.log(game.getResult());
 ```
 
-Notify all bots, including those that passed, once per accepted event and before
-the next decision. Include the final trick; rejected actions produce no observation.
-
-Call `bot.reset()` before another game.
+Use one strategy instance per player and call `bot.reset()` before another deal.
 
 
 ## Related
