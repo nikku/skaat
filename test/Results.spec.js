@@ -7,6 +7,7 @@ import {
   Diamonds,
   Grand,
   Null,
+  Ramsch,
   Hand,
   Overt,
   Schneider,
@@ -463,7 +464,140 @@ describe('Results', function() {
         });
       }
 
-      it('Ramsch / lost');
+      describe('Ramsch', function() {
+
+        it('should penalize the player with the most points', function() {
+
+          // given
+          const state = ramschState([ 0, 1, 2, 0, 1, 2, 0, 2, 0, 1 ]);
+          const before = JSON.stringify(state);
+
+          // when
+          const result = calculateResults([ 0, 1, 2 ], state);
+
+          // then
+          expect(result).to.eql({
+            outcome: Loss,
+            player: null,
+            points: [ [ [ 'points', -76 ] ], [], [] ]
+          });
+          expect(JSON.stringify(state)).to.equal(before);
+        });
+
+
+        it('should include the skat when determining who loses', function() {
+
+          // given
+          const state = ramschState([ 0, 0, 1, 1, 0, 2, 2, 2, 0, 1 ], [ '♦A', '♦10' ]);
+
+          // when
+          const result = calculateResults([ 0, 1, 2 ], state);
+
+          // then
+          expect(result).to.eql({
+            outcome: Loss,
+            player: null,
+            points: [ [], [ [ 'points', -49 ] ], [] ]
+          });
+        });
+
+
+        it('should penalize both players tied for the most points', function() {
+
+          // given
+          const state = ramschState([ 0, 0, 1, 1, 1, 1, 1, 2, 0, 0 ]);
+
+          // when
+          const result = calculateResults([ 0, 1, 2 ], state);
+
+          // then
+          expect(result).to.eql({
+            outcome: Loss,
+            player: null,
+            points: [ [ [ 'points', -60 ] ], [ [ 'points', -60 ] ], [] ]
+          });
+        });
+
+
+        describe('when a player takes no tricks (Jungfrau)', function() {
+
+          it('should double the loss', function() {
+
+            // given
+            const state = ramschState([ 0, 1, 1, 0, 1, 1, 0, 1, 0, 1 ]);
+
+            // when
+            const result = calculateResults([ 0, 1, 2 ], state);
+
+            // then
+            expect(result).to.eql({
+              outcome: Loss,
+              player: null,
+              points: [ [ [ 'points', -152 ] ], [], [] ]
+            });
+          });
+
+
+          it('should double both losses when the other players are tied', function() {
+
+            // given
+            const state = ramschState([ 0, 0, 1, 1, 1, 1, 1, 1, 0, 0 ]);
+
+            // when
+            const result = calculateResults([ 0, 1, 2 ], state);
+
+            // then
+            expect(result).to.eql({
+              outcome: Loss,
+              player: null,
+              points: [ [ [ 'points', -120 ] ], [ [ 'points', -120 ] ], [] ]
+            });
+          });
+
+
+          it('should not treat 120 points without all ten tricks as Durchmarsch', function() {
+
+            // given
+            // Player 1 took a zero-point trick; only player 2 took no tricks.
+            const state = ramschState([ 0, 0, 0, 0, 0, 0, 0, 1, 0, 0 ]);
+
+            // when
+            const result = calculateResults([ 0, 1, 2 ], state);
+
+            // then
+            expect(result).to.eql({
+              outcome: Loss,
+              player: null,
+              points: [ [ [ 'points', -240 ] ], [], [] ]
+            });
+          });
+        });
+
+
+        describe('when a player takes all ten tricks (Durchmarsch)', function() {
+
+          for (const player of [ 0, 1, 2 ]) {
+
+            it(`should award player ${player} 120 points without Jungfrau doubling`, function() {
+
+              // given
+              const state = ramschState(Array(10).fill(player));
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Win,
+                player: null,
+                points: [ 0, 1, 2 ].map(seat => seat === player ? [ [ 'points', 120 ] ] : [])
+              });
+            });
+          }
+        });
+      });
+
+
     });
 
 
@@ -557,4 +691,37 @@ function declarerState(suit, cards, modifiers = NoModifiers, skat = DEFAULT_SKAT
 
     return tricks;
   }
+}
+
+
+/**
+ * Build ten tricks from a full deck, assigning each trick to its requested
+ * winner. Seat labels are rotated so the cards agree with that winner.
+ *
+ * @param {number[]} winners
+ * @param {import('../src/types').Card[]} skat
+ * @return {Partial<import('../src/types').State>}
+ */
+function ramschState(winners, skat = [ '♦8', '♦7' ]) {
+  const cards = AllCards.filter(card => !skat.includes(card));
+  const tricksByPlayer = [ [], [], [] ];
+  const tricks = winners.map((winner, index) => {
+    const trick = /** @type {import('../src/types').Trick} */ (
+      cards.slice(index * 3, index * 3 + 3).map((card, player) => [ player, card ])
+    );
+    const originalWinner = getTrickWinner(trick, Ramsch);
+    const rotated = /** @type {import('../src/types').Trick} */ (
+      trick.map(([ player, card ]) => [ (player + winner - originalWinner + 3) % 3, card ])
+    );
+
+    tricksByPlayer[winner].push(rotated);
+    return rotated;
+  });
+
+  return {
+    game: { suit: Ramsch },
+    skat,
+    tricks,
+    tricksByPlayer
+  };
 }

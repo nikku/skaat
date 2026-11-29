@@ -65,7 +65,11 @@ export type PointsPart = [ string, number ];
 
 export type Result = {
   outcome: Win | Loss,
-  player: Player,
+
+  /**
+   * Declarer, or null for Ramsch.
+   */
+  player: Player | null,
   points: PointsPart[][],
   reason?: [ Player, string ]
 };
