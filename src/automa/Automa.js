@@ -9,8 +9,6 @@
 
 import DefaultStrategy from './DefaultStrategy.js';
 
-import { Hand } from '../Constants.js';
-
 /**
  * @constructor
  *
@@ -27,14 +25,17 @@ export default function Automa(strategy = DefaultStrategy.instance()) {
   this.next = (game, step, player) => {
 
     switch (step) {
-    case 'ask-declare': {
-      const pickedSkat = !(game.state.game.modifiers & Hand);
+    case 'ask-pick-skat': {
+      return strategy.chooseSkat({
+        ...skatContext(game, player),
+        phase: 'pickup'
+      }, game.state.hands[player]);
+    }
 
+    case 'ask-declare': {
       return strategy.chooseDeclaration({
-        player,
-        phase: 'declare',
-        bid: game.state.bidding && game.state.bidding.bid || null,
-        pickedSkat
+        ...skatContext(game, player),
+        phase: 'declare'
       }, game.state.hands[player]);
     }
 
@@ -43,9 +44,8 @@ export default function Automa(strategy = DefaultStrategy.instance()) {
       const hand = game.state.hands[player];
 
       const skat = strategy.dropSkat({
-        player,
-        phase: 'discard',
-        bid: game.state.bidding && game.state.bidding.bid || null
+        ...skatContext(game, player),
+        phase: 'discard'
       }, hand);
 
       return [ 'put-skat', skat ];
@@ -116,6 +116,7 @@ export default function Automa(strategy = DefaultStrategy.instance()) {
       break;
 
     case 'pick-skat':
+    case 'pass-skat':
     case 'put-skat':
       if (strategy.observeSkat) {
         strategy.observeSkat({ player }, {
@@ -144,4 +145,23 @@ export default function Automa(strategy = DefaultStrategy.instance()) {
     strategy.reset();
   };
 
+}
+
+/**
+ * @param {Game} game
+ * @param {Player} player
+ * @return {Omit<import('./types').ChooseSkatContext, 'phase'>}
+ */
+function skatContext(game, player) {
+  const { suit, modifiers } = game.state.game;
+
+  return {
+    player,
+    bid: game.state.bidding && game.state.bidding.bid || null,
+    game: {
+      suit: suit || null,
+      modifiers,
+      player: game.state.player
+    }
+  };
 }

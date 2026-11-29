@@ -24,7 +24,8 @@ const game = new Game();
 game.next('start'); // { request: [ 'ask-bid', 2 ] }
 game.next('pass', 2); // { request: [ 'ask-bid', 0 ] }
 game.next('bid', 0, 24); // { request: [ 'ask-ack', 1 ] }
-game.next('pass', 1); // { request: [ 'ask-declare', 0 ] }
+game.next('pass', 1); // { request: [ 'ask-pick-skat', 0 ] }
+game.next('pass-skat', 0); // { request: [ 'ask-declare', 0 ] }
 game.next('declare', 0, { suit: Clubs }); // { request: [ 'ask-card', 1 ] }
 
 ...

@@ -33,11 +33,12 @@ export default function createObservations(players, action, actor, args, before,
       break;
 
     case 'pick-skat':
+    case 'pass-skat':
     case 'put-skat':
       observations.push({
         type: action,
         actor,
-        ...(player === actor ? { cards: after.skat.slice() } : {})
+        ...(player === actor && action !== 'pass-skat' ? { cards: after.skat.slice() } : {})
       });
       break;
 

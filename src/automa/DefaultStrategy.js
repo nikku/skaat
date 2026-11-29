@@ -111,9 +111,7 @@ export default class DefaultStrategy {
   chooseDeclaration(context, hand) {
     const evaluation = this.evaluateHand(context, hand);
 
-    return evaluation.modifiers & Hand || context.pickedSkat
-      ? [ 'declare', { suit: evaluation.suit, modifiers: evaluation.modifiers & ~Hand } ]
-      : [ 'pick-skat' ];
+    return [ 'declare', { suit: evaluation.suit, modifiers: evaluation.modifiers & ~Hand } ];
   }
 
   /**
@@ -216,6 +214,16 @@ export default class DefaultStrategy {
     }
 
     return /** @type { [ Card, Card ] } */ (skat);
+  }
+
+  /**
+   * @param {import('./types').ChooseSkatContext} context
+   * @param {Card[]} hand
+   * @return {import('./types').SkatDecision}
+   */
+  chooseSkat(context, hand) {
+    return this.evaluateHand(context, hand).modifiers & Hand
+      ? [ 'pass-skat' ] : [ 'pick-skat' ];
   }
 
   /**

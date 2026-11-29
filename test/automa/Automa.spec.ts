@@ -15,6 +15,9 @@ import type {
   BidDecision,
   AcknowledgeDecision,
   DeclarationDecision,
+  ChooseSkatContext,
+  SkatDecision,
+  SkatObservation,
   DropSkatContext,
   ChooseCardContext,
   ObserveTrickContext,
@@ -48,9 +51,12 @@ const customStrategy: Strategy = {
     return [ 'pass' ];
   },
   chooseDeclaration(context: ChooseDeclarationContext, hand): DeclarationDecision {
-    return context.pickedSkat
-      ? [ 'declare', { suit: Clubs, modifiers: 0 } ]
-      : [ 'pick-skat' ];
+    return [ 'declare', { suit: Clubs, modifiers: 0 } ];
+  },
+  chooseSkat(context: ChooseSkatContext, hand): SkatDecision {
+    const evaluationContext: EvaluationContext = context;
+
+    return [ 'pick-skat' ];
   },
   dropSkat(context: DropSkatContext, hand) {
     const evaluationContext: EvaluationContext = context;
@@ -69,6 +75,8 @@ const customStrategy: Strategy = {
   observeDeclaration(context: ObserveDeclarationContext, observation: DeclarationObservation) {
     declared = observation;
   },
+  observeSkat(context: ObserveBidContext, observation: SkatObservation) {
+  },
   reset() {
     heard = [];
     seen = [];
@@ -79,7 +87,7 @@ const customStrategy: Strategy = {
 new Automa(customStrategy);
 bot.next(game, 'ask-bid', 0);
 bot.observe({ type: 'bid', actor: 1, bid: 24 }, 0);
-bot.observe({ type: 'declare', actor: 0, game: { suit: Clubs, modifiers: 0, player: 0 } }, 0);
+bot.observe({ type: 'declare', actor: null, game: { suit: Clubs, modifiers: 0, player: null } }, 0);
 bot.reset();
 defaultBot.reset();
 

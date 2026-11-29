@@ -8,6 +8,7 @@ ___Note:__ Yet to be released changes appear here._
 
 * `FEAT`: support pluggable bot strategies
 * `FEAT`: add `Automa.reset()` to reuse bots across games
+* `FEAT`: separate skat pickup from declaration
 * `FEAT`: return addressed, player-visible observation snapshots from the core
 * `FIX`: apply Contra, Re and Bock multipliers without counting partial modifier masks
 * `FIX`: preserve Null surrender outcomes
@@ -23,9 +24,12 @@ ___Note:__ Yet to be released changes appear here._
 ### Breaking Changes
 
 * `Result.player` identifies the declarer and is `null` for Ramsch variants.
+* Won auctions request `ask-pick-skat` before `ask-declare`; pickup cannot be repeated.
+* Strategies implement `chooseSkat`; `chooseDeclaration` only declares. Pickup, discard, and declaration receive prospective `game`.
 * `Game.next()` returns `{ request, observations }`; observations are `[ observation, player ]` pairs.
 * Replace `Automa.observeBid`, `observeDeclaration`, and `observeTrick` with `observe(observation, player)`.
 * Remove `skat` from decision contexts; discarded cards are delivered through observations.
+* Remove `pickedSkat` from declaration context; use `game.modifiers & Hand`.
 * Rename `Game.state.playerTricks` to `Game.state.tricksByPlayer`.
 * Rename the `GameState` type to `DeclaredGame`.
 

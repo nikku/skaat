@@ -65,8 +65,9 @@ describe('Game', function() {
 
       expect(game.state.bidding.bid).to.eql(20);
 
-      expect(game.next('pass', 2).request).to.eql([ 'ask-declare', 0 ]);
+      expect(game.next('pass', 2).request).to.eql([ 'ask-pick-skat', 0 ]);
 
+      // then
       expect(game.state.bidding).to.eql({
         leader: 0,
         bid: 20
@@ -84,7 +85,7 @@ describe('Game', function() {
       expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
       expect(game.next('pass', 2).request).to.eql([ 'ask-bid', 0 ]);
       expect(game.next('pass', 0).request).to.eql([ 'ask-bid', 1 ]);
-      expect(game.next('bid', 1, 18).request).to.eql([ 'ask-declare', 1 ]);
+      expect(game.next('bid', 1, 18).request).to.eql([ 'ask-pick-skat', 1 ]);
 
       // when
       const hand = game.state.hands[1];
@@ -97,6 +98,7 @@ describe('Game', function() {
 
       expect(game.next('put-skat', 1, newSkat).request).to.eql([ 'ask-declare', 1 ]);
 
+      // then
       expect(game.state.hands[1]).to.eql(newHand);
       expect(game.state.skat).to.eql(newSkat);
       expect(game.state.game.modifiers & Hand).to.eql(0);
@@ -128,6 +130,25 @@ describe('Game', function() {
       expect(game.state.skat).to.eql(discard);
       expect([ ...game.state.hands.flat(), ...game.state.skat ].sort()).to.eql(cards);
       expect(game.state.game.modifiers & Hand).to.equal(0);
+    });
+
+
+    it('should retain Hand when passing the skat', function() {
+
+      // given
+      const game = new Game();
+      game.next('start');
+      game.next('pass', 2);
+      game.next('bid', 0, 24);
+      game.next('pass', 1);
+
+      // when
+      const { request } = game.next('pass-skat', 0);
+      game.next('declare', 0, { suit: Clubs });
+
+      // then
+      expect(request).to.eql([ 'ask-declare', 0 ]);
+      expect(game.state.game.modifiers & Hand).to.equal(Hand);
     });
 
 
@@ -232,6 +253,101 @@ describe('Game', function() {
     });
 
 
+    describe('pickup requests', function() {
+
+      it('should require a pickup decision before declaration', function() {
+
+        // given
+        const game = wonAuction();
+        const before = game.state;
+
+        // when
+        const declare = () => game.next('declare', 0, { suit: Clubs });
+
+        // then
+        expect(declare).to.throw('no transition');
+        expect(game.state).to.equal(before);
+      });
+
+
+      it('should reject a pickup decision from another player', function() {
+
+        // given
+        const game = wonAuction();
+        const before = game.state;
+
+        // when
+        const pass = () => game.next('pass-skat', 1);
+
+        // then
+        expect(pass).to.throw('unexpected actor');
+        expect(game.state).to.equal(before);
+      });
+
+
+      describe('after passing the skat', function() {
+
+        it('should not offer pickup again', function() {
+
+          // given
+          const game = wonAuction();
+          game.next('pass-skat', 0);
+          const before = game.state;
+
+          // when
+          const pick = () => game.next('pick-skat', 0);
+          const pass = () => game.next('pass-skat', 0);
+
+          // then
+          expect(pick).to.throw('no transition');
+          expect(pass).to.throw('no transition');
+          expect(game.state).to.equal(before);
+        });
+      });
+
+
+      describe('after exchanging the skat', function() {
+
+        it('should not offer pickup again', function() {
+
+          // given
+          const game = wonAuction();
+          game.next('pick-skat', 0);
+          game.next('put-skat', 0, game.state.hands[0].slice(0, 2));
+          const before = game.state;
+
+          // when
+          const pick = () => game.next('pick-skat', 0);
+          const pass = () => game.next('pass-skat', 0);
+
+          // then
+          expect(pick).to.throw('no transition');
+          expect(pass).to.throw('no transition');
+          expect(game.state).to.equal(before);
+        });
+      });
+    });
+
+
+    it('should leave the all-pass decision to the controller', function() {
+
+      // given
+      const game = new Game();
+
+      game.next('start');
+      game.next('pass', 2);
+      game.next('pass', 0);
+
+      // when
+      const { request } = game.next('pass', 1);
+
+      // then
+      expect(request).to.eql([ 'ask-declare', null ]);
+      expect(game.getResult()).not.to.exist;
+      expect(game.state.player).to.equal(null);
+    });
+
+
     it('should declare', function() {
 
       // given
@@ -240,7 +356,7 @@ describe('Game', function() {
       expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
       expect(game.next('pass', 2).request).to.eql([ 'ask-bid', 0 ]);
       expect(game.next('pass', 0).request).to.eql([ 'ask-bid', 1 ]);
-      expect(game.next('bid', 1, 18).request).to.eql([ 'ask-declare', 1 ]);
+      expect(game.next('bid', 1, 18).request).to.eql([ 'ask-pick-skat', 1 ]);
 
       // when
       const hand = game.state.hands[1];
@@ -284,6 +400,7 @@ describe('Game', function() {
         modifiers: Overt | Schwarz
       }).request).to.eql([ 'ask-card', 1 ]);
 
+      // then
       expect(game.state.game).to.include({
         modifiers: Overt | Schwarz | Schneider,
         suit: Grand
@@ -301,7 +418,8 @@ describe('Game', function() {
       expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
       expect(game.next('bid', 2, 35).request).to.eql([ 'ask-ack', 1 ]);
       expect(game.next('pass', 1).request).to.eql([ 'ask-bid', 0 ]);
-      expect(game.next('pass', 0).request).to.eql([ 'ask-declare', 2 ]);
+      expect(game.next('pass', 0).request).to.eql([ 'ask-pick-skat', 2 ]);
+      expect(game.next('pass-skat', 2).request).to.eql([ 'ask-declare', 2 ]);
 
       // when
       expect(game.next('declare', 2, {
@@ -333,7 +451,7 @@ describe('Game', function() {
 
       const validCard_0 = validCard(game, 0);
 
-      const request = game.next('play-card', 0, validCard_0).request;
+      const next = game.next('play-card', 0, validCard_0).request;
 
       // then
       // round completed, last trick logged
@@ -349,7 +467,7 @@ describe('Game', function() {
 
       expect(game.state.currentTrick).to.eql([]);
 
-      // last winner starts request round
+      // last winner starts next round
       const lastWinner = getTrickWinner(game.state.lastTrick, game.state.game.suit);
 
       expect(game.state.tricksByPlayer).to.eql(
@@ -358,232 +476,224 @@ describe('Game', function() {
         ] : [])
       );
 
-      expect(request).to.eql([ 'ask-card', lastWinner ]);
+      expect(next).to.eql([ 'ask-card', lastWinner ]);
     });
 
 
     describe('should play', function() {
 
-      it('Null', function() {
+      describe('Null', function() {
 
-        // given
-        const game = new Game();
+        it('should score a finished deal', function() {
 
-        expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
-        expect(game.next('pass', 2).request).to.eql([ 'ask-bid', 0 ]);
-        expect(game.next('bid', 0, 23).request).to.eql([ 'ask-ack', 1 ]);
-        expect(game.next('pass', 1).request).to.eql([ 'ask-declare', 0 ]);
+          // given
+          const game = new Game();
 
-        // when
-        let request = game.next('declare', 0, {
-          suit: Null
-        }).request;
+          expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
+          expect(game.next('pass', 2).request).to.eql([ 'ask-bid', 0 ]);
+          expect(game.next('bid', 0, 23).request).to.eql([ 'ask-ack', 1 ]);
+          expect(game.next('pass', 1).request).to.eql([ 'ask-pick-skat', 0 ]);
+          expect(game.next('pass-skat', 0).request).to.eql([ 'ask-declare', 0 ]);
 
-        expect(game.state.game).to.include({
-          modifiers: NoModifiers | Hand,
-          suit: Null
+          // when
+          let next = game.next('declare', 0, {
+            suit: Null
+          }).request;
+
+          expect(game.state.game).to.include({
+            modifiers: NoModifiers | Hand,
+            suit: Null
+          });
+
+          expect(game.state.game.jacks).not.to.exist;
+
+          while (next) {
+
+            const [ action, player ] = next;
+
+            if (action === 'ask-card') {
+              expect(player).to.exist;
+
+              const card = validCard(game, player);
+
+              next = game.next('play-card', player, card).request;
+
+              continue;
+            }
+
+            if (action === 'end') {
+              break;
+            }
+
+            expect(action).not.to.exist;
+          }
+
+          // then
+          expect(game.state.result).to.have.keys([
+            'outcome',
+            'player',
+            'points'
+          ]);
+
+          expect(game.state.result.player).to.eql(0);
+
+          const expectedPoints = game.state.result.outcome === 'loss' ? -70 : 35;
+
+          expect(game.state.result.points).to.eql([
+            [
+              [ 'points', expectedPoints ]
+            ],
+            [],
+            []
+          ]);
         });
-
-        expect(game.state.game.jacks).not.to.exist;
-
-        while (request) {
-
-          const [ action, player ] = request;
-
-          if (action === 'ask-card') {
-            expect(player).to.exist;
-
-            const card = validCard(game, player);
-
-            request = game.next('play-card', player, card).request;
-
-            continue;
-          }
-
-          if (action === 'end') {
-            break;
-          }
-
-          expect(action).not.to.exist;
-        }
-
-        // then
-        expect(game.state.result).to.have.keys([
-          'outcome',
-          'player',
-          'points'
-        ]);
-
-        expect(game.state.result.player).to.eql(0);
-
-        const expectedPoints = game.state.result.outcome === 'loss' ? -70 : 35;
-
-        expect(game.state.result.points).to.eql([
-          [
-            [ 'points', expectedPoints ]
-          ],
-          [],
-          []
-        ]);
       });
 
 
-      it('Clubs', function() {
+      describe('Clubs', function() {
 
-        // given
-        const game = new Game();
+        it('should score a finished deal', function() {
 
-        expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
-        expect(game.next('pass', 2).request).to.eql([ 'ask-bid', 0 ]);
-        expect(game.next('bid', 0, 24).request).to.eql([ 'ask-ack', 1 ]);
-        expect(game.next('pass', 1).request).to.eql([ 'ask-declare', 0 ]);
+          // given
+          const game = new Game();
 
-        // when
-        let request = game.next('declare', 0, {
-          suit: Clubs
-        }).request;
+          expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
+          expect(game.next('pass', 2).request).to.eql([ 'ask-bid', 0 ]);
+          expect(game.next('bid', 0, 24).request).to.eql([ 'ask-ack', 1 ]);
+          expect(game.next('pass', 1).request).to.eql([ 'ask-pick-skat', 0 ]);
+          expect(game.next('pass-skat', 0).request).to.eql([ 'ask-declare', 0 ]);
 
-        expect(game.state.game).to.include({
-          modifiers: NoModifiers | Hand,
-          suit: Clubs
+          // when
+          let next = game.next('declare', 0, {
+            suit: Clubs
+          }).request;
+
+          expect(game.state.game).to.include({
+            modifiers: NoModifiers | Hand,
+            suit: Clubs
+          });
+
+          expect(game.state.game.jacks).to.exist;
+
+          while (next) {
+
+            const [ action, player ] = next;
+
+            if (action === 'ask-card') {
+              expect(player).to.exist;
+
+              const card = validCard(game, player);
+
+              next = game.next('play-card', player, card).request;
+
+              continue;
+            }
+
+            if (action === 'end') {
+              break;
+            }
+
+            expect(action).not.to.exist;
+          }
+
+          // then
+          expect(game.state.tricks).to.have.length(10);
+
+          expect(game.state.result).to.have.keys([
+            'outcome',
+            'player',
+            'points'
+          ]);
+
+          expect(game.state.result.player).to.eql(0);
+
+          expect(game.state.result.points[0]).to.have.length(1);
         });
-
-        expect(game.state.game.jacks).to.exist;
-
-        while (request) {
-
-          const [ action, player ] = request;
-
-          if (action === 'ask-card') {
-            expect(player).to.exist;
-
-            const card = validCard(game, player);
-
-            request = game.next('play-card', player, card).request;
-
-            continue;
-          }
-
-          if (action === 'end') {
-            break;
-          }
-
-          expect(action).not.to.exist;
-        }
-
-        // then
-        expect(game.state.tricks).to.have.length(10);
-
-        expect(game.state.result).to.have.keys([
-          'outcome',
-          'player',
-          'points'
-        ]);
-
-        expect(game.state.result.player).to.eql(0);
-
-        expect(game.state.result.points[0]).to.have.length(1);
       });
 
 
-      it('Grand', function() {
+      describe('Grand', function() {
 
-        // given
-        const game = new Game();
+        it('should score a finished deal', function() {
 
-        expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
-        expect(game.next('pass', 2).request).to.eql([ 'ask-bid', 0 ]);
-        expect(game.next('pass', 0).request).to.eql([ 'ask-bid', 1 ]);
-        expect(game.next('bid', 1, 24).request).to.eql([ 'ask-declare', 1 ]);
+          // given
+          const game = new Game();
 
-        // when
-        let request = game.next('declare', 1, {
-          suit: Grand,
-          modifiers: Schneider | Overt
-        }).request;
+          expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
+          expect(game.next('pass', 2).request).to.eql([ 'ask-bid', 0 ]);
+          expect(game.next('pass', 0).request).to.eql([ 'ask-bid', 1 ]);
+          expect(game.next('bid', 1, 24).request).to.eql([ 'ask-pick-skat', 1 ]);
+          expect(game.next('pass-skat', 1).request).to.eql([ 'ask-declare', 1 ]);
 
-        expect(game.state.game).to.include({
-          modifiers: NoModifiers | Hand | Schneider | Overt,
-          suit: Grand
+          // when
+          let next = game.next('declare', 1, {
+            suit: Grand,
+            modifiers: Schneider | Overt
+          }).request;
+
+          expect(game.state.game).to.include({
+            modifiers: NoModifiers | Hand | Schneider | Overt,
+            suit: Grand
+          });
+
+          while (next) {
+
+            const [ action, player ] = next;
+
+            if (action === 'ask-card') {
+              expect(player).to.exist;
+
+              const card = validCard(game, player);
+
+              next = game.next('play-card', player, card).request;
+
+              continue;
+            }
+
+            if (action === 'end') {
+              break;
+            }
+
+            expect(action).not.to.exist;
+          }
+
+          // then
+          expect(game.state.tricks).to.have.length(10);
+
+          expect(game.state.result).to.have.keys([
+            'outcome',
+            'player',
+            'points'
+          ]);
+
+          expect(game.state.result.player).to.eql(1);
+
+          expect(game.state.result.points[1]).to.have.length(1);
         });
-
-        while (request) {
-
-          const [ action, player ] = request;
-
-          if (action === 'ask-card') {
-            expect(player).to.exist;
-
-            const card = validCard(game, player);
-
-            request = game.next('play-card', player, card).request;
-
-            continue;
-          }
-
-          if (action === 'end') {
-            break;
-          }
-
-          expect(action).not.to.exist;
-        }
-
-        // then
-        expect(game.state.tricks).to.have.length(10);
-
-        expect(game.state.result).to.have.keys([
-          'outcome',
-          'player',
-          'points'
-        ]);
-
-        expect(game.state.result.player).to.eql(1);
-
-        expect(game.state.result.points[1]).to.have.length(1);
       });
 
 
-      it.skip('Ramsch', function() {
+      describe('Ramsch', function() {
 
-        // given
-        const game = new Game();
+        it.skip('should play all ten tricks', function() {
+          const game = new Game();
+          expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
+          expect(game.next('pass', 2).request).to.eql([ 'ask-bid', 0 ]);
+          expect(game.next('pass', 0).request).to.eql([ 'ask-bid', 1 ]);
+          let request = game.next('pass', 1).request;
 
-        expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
-        expect(game.next('pass', 2).request).to.eql([ 'ask-bid', 0 ]);
-        expect(game.next('pass', 0).request).to.eql([ 'ask-bid', 1 ]);
+          expect(game.state.game).to.include({ suit: Ramsch, modifiers: 0 });
+          while (request[0] !== 'end') {
+            const [ , player ] = request;
+            request = game.next('play-card', player, validCard(game, player)).request;
+          }
 
-        // when
-        let request = game.next('pass', 1).request;
-
-        expect(game.state.game).to.include({
-          suit: Ramsch,
-          modifiers: 0
+          expect(game.state.tricks).to.have.length(10);
+          expect(game.state.result).to.exist;
         });
-
-        while (request) {
-
-          const [ action, player ] = request;
-
-          if (action === 'ask-card') {
-            expect(player).to.exist;
-
-            const card = validCard(game, player);
-
-            request = game.next('play-card', player, card).request;
-
-            continue;
-          }
-
-          if (action === 'end') {
-            break;
-          }
-
-          expect(action).not.to.exist;
-        }
-
-        expect(game.state.tricks).to.have.length(10);
-        expect(game.state.result).to.exist;
       });
+
+
     });
 
   });
@@ -596,10 +706,11 @@ describe('Game', function() {
       // given
       const game = new Game();
 
+      // when
+      const invalidAction = () => game.next('foo');
+
       // then
-      expect(function() {
-        game.next('foo');
-      }).to.throw(/no transition initial -> foo/);
+      expect(invalidAction).to.throw(/no transition initial -> foo/);
 
     });
 
@@ -622,7 +733,6 @@ describe('Game', function() {
   });
 
 });
-
 
 
 // helpers ////////////////
