@@ -18,7 +18,8 @@ import {
 } from './Constants.js';
 
 import {
-  getCardValue
+  getCardValue,
+  getTrickWinner
 } from './Util.js';
 
 /**
@@ -62,26 +63,38 @@ function sumTricks(tricks) {
  */
 function calculateRamschResults(players, state) {
 
+
   const {
     tricksByPlayer,
     result
   } = state;
+  const durchmarsch = players.find(player => tricksByPlayer[player].length === 10);
+
+  if (durchmarsch !== undefined) {
+    return {
+      ...result,
+      outcome: Win,
+      player: null,
+      points: players.map(player => player === durchmarsch ? [ [ 'points', 120 ] ] : [])
+    };
+  }
 
   const trickPoints = tricksByPlayer.map(sumTricks);
+  const lastTrick = state.tricks[state.tricks.length - 1];
+  const skatRecipient = getTrickWinner(lastTrick, state.game.suit);
 
-  const skatPoints = state.skat.reduce(sumCards, 0);
+  trickPoints[skatRecipient] += state.skat.reduce(sumCards, 0);
 
   const max = Math.max(...trickPoints);
-
-  const looser = trickPoints.indexOf(max);
-
-  const points = max + skatPoints;
+  const losers = players.filter(player => trickPoints[player] === max);
+  const jungfrauen = players.filter(player => tricksByPlayer[player].length === 0);
+  const multiplier = 2 ** jungfrauen.length;
 
   return {
     ...result,
     outcome: Loss,
-    player: looser,
-    points: players.map(p => p === looser ? [ [ 'points', -points ] ] : [])
+    player: null,
+    points: players.map(p => losers.includes(p) ? [ [ 'points', -max * multiplier ] ] : [])
   };
 }
 

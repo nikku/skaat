@@ -13,12 +13,14 @@ ___Note:__ Yet to be released changes appear here._
 * `FIX`: include skat points in suit and Grand results
 * `FIX`: score Schneider at the 90-point and 30-point boundaries
 * `FIX`: determine Schwarz from tricks rather than card points
+* `FIX`: correct Ramsch skat assignment, tied losses, Jungfrau and Durchmarsch
 * `FIX`: prevent bots from discarding the same card twice when putting the skat
 * `FIX`: include the expected actor in invalid-turn errors
 * `FIX`: include nested type declarations in the distribution
 
 ### Breaking Changes
 
+* `Result.player` identifies the declarer and is `null` for Ramsch variants.
 * Rename `Game.state.playerTricks` to `Game.state.tricksByPlayer`.
 * Rename the `GameState` type to `DeclaredGame`.
 
