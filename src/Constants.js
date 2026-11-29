@@ -10,6 +10,7 @@ export const Ace = 'A';
 export const Grand = 'G';
 export const Null = 'N';
 export const Ramsch = 'R';
+export const Schieberamsch = 'SR';
 
 export const Clubs = '♣';
 export const Spades = '♠';
@@ -115,4 +116,4 @@ export const CardValues = AllCards.reduce((values, card) => {
 /**
  * @type { Suit[] }
  */
-export const AllSuits = [ ...ColorSuits, Grand, Ramsch, Null ];
+export const AllSuits = [ ...ColorSuits, Grand, Ramsch, Schieberamsch, Null ];

@@ -1,7 +1,10 @@
 import {
   Automa,
   Game,
-  Win
+  Win,
+  DefaultStrategy,
+  Ramsch,
+  Schieberamsch
 } from '../../src/index.js';
 
 import { expect } from '../chai.js';
@@ -72,5 +75,88 @@ describe('Automa', function() {
     }
   });
 
+
+  for (const { name, suit, exchange } of [
+    { name: 'Ramsch', suit: Ramsch, exchange: [] },
+    {
+      name: 'Schieberamsch',
+      suit: Schieberamsch,
+      exchange: [ 'pick-skat', 'put-skat', 'pick-skat', 'put-skat', 'pick-skat', 'put-skat' ]
+    }
+  ]) {
+
+    describe(name, function() {
+
+      it('should run the controller loop through the strategy adapter', function() {
+
+        // given
+        const events = [ [], [], [] ];
+        class Strategy extends DefaultStrategy {
+          chooseBid() {
+            return /** @type {['pass']} */ ([ 'pass' ]);
+          }
+
+          observeBid(context, observation) {
+            events[context.player].push(observation.action);
+          }
+
+          observeSkat(context, observation) {
+            events[context.player].push(observation.action);
+          }
+
+          observeDeclaration(context, declaration) {
+            expect(declaration).to.eql({ player: null, suit, modifiers: 0 });
+            events[context.player].push('declare');
+          }
+
+          observeTrick(context, trick) {
+            expect(trick).to.have.length(3);
+            events[context.player].push('trick');
+          }
+        }
+        const game = new Game();
+        const bots = [ 0, 1, 2 ].map(() => new Automa(new Strategy()));
+
+        function submit(action, actor = null, ...args) {
+          const { request, observations } = game.next(action, actor, ...args);
+          for (const [ observation, player ] of observations) {
+            bots[player].observe(observation, player);
+          }
+          return request;
+        }
+
+        // when
+        let [ request, player ] = submit('start');
+
+        while (request !== 'end') {
+          let decision;
+
+          if (player === null) {
+            if (request !== 'ask-declare') {
+              throw new Error(`Unhandled controller request: ${request}`);
+            }
+
+            decision = [ 'declare', { suit } ];
+          } else {
+            decision = bots[player].next(game, request, player);
+          }
+
+          const [ action, ...args ] = decision;
+          [ request, player ] = submit(action, player, ...args);
+        }
+
+        // then
+        const expected = [
+          'pass', 'pass', 'pass',
+          'declare',
+          ...exchange,
+          ...Array(10).fill('trick')
+        ];
+        events.forEach(observed => expect(observed).to.eql(expected));
+        expect(game.state.hands.flat()).to.have.length(0);
+        expect(game.getResult()).to.exist;
+      });
+    });
+  }
 
 });

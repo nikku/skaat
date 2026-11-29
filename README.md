@@ -36,7 +36,8 @@ Route `request` (`[ step, player ]`) to the requested player and deliver the
 addressed observations before their next decision. `game.state` includes private
 cards; do not expose it as a player view.
 
-After all-pass, `[ 'ask-declare', null ]` leaves the decision to the controller.
+After all-pass, `[ 'ask-declare', null ]` leaves the controller to stop or declare
+`{ suit: Ramsch }` or `{ suit: Schieberamsch }`.
 
 
 ## Bots
@@ -45,7 +46,7 @@ After all-pass, `[ 'ask-declare', null ]` leaves the decision to the controller.
 [strategy](./src/automa/types.d.ts). The controller owns execution and delivery:
 
 ```javascript
-import { Automa, Game } from 'skaat';
+import { Automa, Game, Schieberamsch } from 'skaat';
 
 const game = new Game();
 const bots = [ new Automa(), new Automa(), new Automa() ];
@@ -64,8 +65,8 @@ while (request !== 'end') {
   let decision;
 
   if (player === null) {
-    // Controller policy: stop after all-pass.
-    break;
+    // Controller policy: play Schieberamsch after all-pass.
+    decision = [ 'declare', { suit: Schieberamsch } ];
   } else {
     decision = bots[player].next(game, request, player);
   }

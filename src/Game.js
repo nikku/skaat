@@ -4,6 +4,7 @@ import {
   AllSuits,
   Null,
   Ramsch,
+  Schieberamsch,
   Hand,
   Schwarz,
   Schneider,
@@ -285,7 +286,17 @@ export default function Game(options, init) {
       [ 'ask-pick-skat', 'pick-skat', pickupSkat ],
 
       [ 'ask-pick-skat', 'pass-skat', (/** @type {Player} */ player) => {
-        return [ 'ask-declare', player ];
+        if (state.game.suit === Schieberamsch) {
+          state = {
+            ...state,
+            skatExchange: {
+              ...state.skatExchange,
+              passed: [ ...state.skatExchange.passed, player ]
+            }
+          };
+        }
+
+        return completeSkat(player);
       } ],
 
       [ 'ask-skat', 'put-skat', (
@@ -304,13 +315,16 @@ export default function Game(options, init) {
         if (skat.some(card => !hand.includes(card))) {
           throw new Error('cannot drop what is not on your hand');
         }
+        if (state.game.suit === Schieberamsch && skat.some(card => card.endsWith('J'))) {
+          throw new Error('cannot discard jacks during skat exchange');
+        }
 
         const hands = state.hands.slice();
         hands[player] = hand.filter(card => !skat.includes(card));
 
         state = { ...state, hands, skat: skat.slice() };
 
-        return [ 'ask-declare', player ];
+        return completeSkat(player);
       } ],
 
       [ 'ask-declare', 'declare', (
@@ -330,6 +344,29 @@ export default function Game(options, init) {
 
         if (!AllSuits.includes(suit)) {
           throw new Error(`unknown suit <${suit}>`);
+        }
+
+        if (suit === Ramsch || suit === Schieberamsch) {
+          if (player !== null) {
+            throw new Error(`${suit === Ramsch ? 'Ramsch' : 'Schieberamsch'} requires an all-pass auction`);
+          }
+
+          if (declaration.modifiers) {
+            throw new Error(`illegal modifiers for suit <${suit}>`);
+          }
+
+          state = {
+            ...state,
+            player: null,
+            game: { suit, modifiers: 0 },
+            ...(suit === Schieberamsch ? { skatExchange: { passed: [], completed: [] } } : {})
+          };
+
+          if (suit === Schieberamsch) {
+            return [ 'ask-pick-skat', players[1] ];
+          }
+
+          return 'declared';
         }
 
         if (player === null) {
@@ -486,8 +523,8 @@ export default function Game(options, init) {
           }
         } = state;
 
-        if (suit === Ramsch) {
-          throw new Error('cannot give up a game of Ramsch');
+        if (suit === Ramsch || suit === Schieberamsch) {
+          throw new Error('cannot give up a game of Ramsch or Schieberamsch');
         }
 
         state = {
@@ -534,10 +571,30 @@ export default function Game(options, init) {
     state = {
       ...state,
       hands,
-      game: { ...game, modifiers: game.modifiers & ~Hand }
+      game: state.game.suit === Schieberamsch ? game : { ...game, modifiers: game.modifiers & ~Hand }
     };
 
     return [ 'ask-skat', player ];
+  }
+
+  /**
+   * @param {Player} player
+   * @return {string | [string, Player | null]}
+   */
+  function completeSkat(player) {
+    if (state.game.suit !== Schieberamsch) {
+      return [ 'ask-declare', player ];
+    }
+
+    const completed = [ ...state.skatExchange.completed, player ];
+
+    state = {
+      ...state,
+      skatExchange: { ...state.skatExchange, completed }
+    };
+
+    return completed.length === players.length
+      ? 'declared' : [ 'ask-pick-skat', getNextPlayer(players, player) ];
   }
 
   /**

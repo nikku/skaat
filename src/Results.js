@@ -1,6 +1,7 @@
 import {
   Null,
   Ramsch,
+  Schieberamsch,
   Grand,
   Hand,
   Schwarz,
@@ -63,19 +64,20 @@ function sumTricks(tricks) {
  */
 function calculateRamschResults(players, state) {
 
-
   const {
     tricksByPlayer,
     result
   } = state;
+
   const durchmarsch = players.find(player => tricksByPlayer[player].length === 10);
+  const passMultiplier = 2 ** (state.skatExchange ? state.skatExchange.passed.length : 0);
 
   if (durchmarsch !== undefined) {
     return {
       ...result,
       outcome: Win,
       player: null,
-      points: players.map(player => player === durchmarsch ? [ [ 'points', 120 ] ] : [])
+      points: players.map(player => player === durchmarsch ? [ [ 'points', 120 * passMultiplier ] ] : [])
     };
   }
 
@@ -87,8 +89,9 @@ function calculateRamschResults(players, state) {
 
   const max = Math.max(...trickPoints);
   const losers = players.filter(player => trickPoints[player] === max);
-  const jungfrauen = players.filter(player => tricksByPlayer[player].length === 0);
-  const multiplier = 2 ** jungfrauen.length;
+
+  const jungfrauenMultiplier = 2 ** players.filter(player => tricksByPlayer[player].length === 0).length;
+  const multiplier = passMultiplier * jungfrauenMultiplier;
 
   return {
     ...result,
@@ -236,7 +239,7 @@ export function calculateResults(players, state) {
 
   const suit = state.game.suit;
 
-  if (suit === Ramsch) {
+  if (suit === Ramsch || suit === Schieberamsch) {
     return calculateRamschResults(players, state);
   }
 

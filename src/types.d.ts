@@ -9,6 +9,7 @@ export type Ace = "A";
 export type Grand = "G";
 export type Null = "N";
 export type Ramsch = "R";
+export type Schieberamsch = "SR";
 export type Clubs = "♣";
 export type Spades = "♠";
 export type Hearts = "♥";
@@ -34,7 +35,8 @@ export type ColorSuit =
 export type OtherSuit =
     Null |
     Grand |
-    Ramsch;
+    Ramsch |
+    Schieberamsch;
 
 export type Suit = ColorSuit | OtherSuit;
 
@@ -67,7 +69,7 @@ export type Result = {
   outcome: Win | Loss,
 
   /**
-   * Declarer, or null for Ramsch.
+   * Declarer, or null for Ramsch and Schieberamsch.
    */
   player: Player | null,
   points: PointsPart[][],
@@ -124,6 +126,11 @@ export type State = {
 
   initialHands: Card[][];
   initialSkat: Card[];
+
+  skatExchange?: {
+    passed: Player[];
+    completed: Player[];
+  };
 
   /**
    * (Partial) bidding

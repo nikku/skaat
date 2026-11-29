@@ -40,7 +40,8 @@ import {
   Clubs,
   Hearts,
   Diamonds,
-  Grand
+  Grand,
+  Schieberamsch
 } from '../Constants.js';
 
 const BIDS = [ 18, 20, 22, 23, 24, 27, 30, 33, 35, 36, 40, 44, 46, 48, 50 ];
@@ -195,7 +196,11 @@ export default class DefaultStrategy {
    */
   dropSkat(context, hand) {
 
-    const { suit } = this.evaluateHand(context, hand);
+    const { suit } = context.game.suit === Schieberamsch ? context.game : this.evaluateHand(context, hand);
+
+    if (suit === Schieberamsch) {
+      hand = hand.filter(card => !card.endsWith('J'));
+    }
 
     const skat = [];
 
@@ -222,8 +227,14 @@ export default class DefaultStrategy {
    * @return {import('./types').SkatDecision}
    */
   chooseSkat(context, hand) {
-    return this.evaluateHand(context, hand).modifiers & Hand
-      ? [ 'pass-skat' ] : [ 'pick-skat' ];
+
+    if (context.game.suit === Schieberamsch) {
+      return [ 'pick-skat' ];
+    }
+
+    const passSkat = this.evaluateHand(context, hand).modifiers & Hand;
+
+    return passSkat ? [ 'pass-skat' ] : [ 'pick-skat' ];
   }
 
   /**
