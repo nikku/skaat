@@ -1,5 +1,5 @@
 import { expect } from './chai.js';
-import { Game, Clubs, Grand, Null, Hand, isValidTrickCard } from '../src/index.js';
+import { Game, Clubs, Grand, Null, Hand, Ramsch, Schieberamsch, isValidTrickCard } from '../src/index.js';
 
 
 describe('Observations', function() {
@@ -418,6 +418,233 @@ describe('Observations', function() {
   });
 
 
+  describe('player-visible games', function() {
+
+    let game, players, request;
+
+    function submit(action, actor = null, ...args) {
+      const transition = game.next(action, actor, ...args);
+      for (const [ observation, player ] of transition.observations) {
+        players[player].observe(observation);
+      }
+      request = transition.request;
+      return request;
+    }
+
+    beforeEach(function() {
+      game = new Game();
+      players = [ 0, 1, 2 ].map(player => new PlayerView(player));
+      submit('start');
+      submit('pass', 2);
+      submit('pass', 0);
+      submit('pass', 1);
+    });
+
+    function pickAndDiscard(player) {
+      expect(request).to.eql([ 'ask-pick-skat', player ]);
+      expect(submit('pick-skat', player)).to.eql([ 'ask-skat', player ]);
+      const cards = players[player].hand.filter(card => !card.endsWith('J')).slice(0, 2);
+      submit('put-skat', player, cards);
+    }
+
+    function playDeal() {
+      expect(request).to.eql([ 'ask-card', 1 ]);
+      for (const player of players) {
+        expect(player.hand).to.have.length(10);
+      }
+
+      while (request[0] !== 'end') {
+        const [ , actor ] = request;
+        const player = players[actor];
+        const card = player.hand.find(card => isValidTrickCard(card, player.trick, player.hand, player.game.suit));
+        submit('play-card', actor, card);
+      }
+    }
+
+    function expectPlayerViews(exchange) {
+      for (const player of players) {
+        const opening = [ 'deal', 'pass', 'pass', 'pass', 'declare', ...exchange ];
+        expect(player.observations.slice(0, opening.length).map(observation => observation.type))
+          .to.eql(opening);
+        expect(player.hand).to.have.length(0);
+        expect(player.observations.filter(observation => observation.type === 'play-card')).to.have.length(30);
+        expect(player.observations.filter(observation => observation.type === 'trick-complete')).to.have.length(10);
+        expect(player.observations.slice(-3).map(observation => observation.type))
+          .to.eql([ 'play-card', 'trick-complete', 'end' ]);
+        expect(player.result).to.eql(game.getResult());
+        expect(player.result.player).to.equal(null);
+      }
+    }
+
+
+    describe('Ramsch', function() {
+
+      it('should allow a complete deal using only addressed observations', function() {
+
+        // given
+        const declaration = { suit: Ramsch };
+
+        // when
+        submit('declare', null, declaration);
+        playDeal();
+
+        // then
+        expectPlayerViews([]);
+      });
+    });
+
+
+    describe('Schieberamsch', function() {
+
+      beforeEach(function() {
+        submit('declare', null, { suit: Schieberamsch });
+      });
+
+
+      describe('when everyone picks up the skat', function() {
+
+        it('should allow play using only addressed observations', function() {
+
+          // given
+          pickAndDiscard(1);
+          pickAndDiscard(2);
+
+          // when
+          pickAndDiscard(0);
+          playDeal();
+
+          // then
+          expectPlayerViews([ 'pick-skat', 'put-skat', 'pick-skat', 'put-skat', 'pick-skat', 'put-skat' ]);
+        });
+      });
+
+
+      describe('when only forehand passes the skat', function() {
+
+        it('should allow play using only addressed observations', function() {
+
+          // given
+          submit('pass-skat', 1);
+          pickAndDiscard(2);
+
+          // when
+          pickAndDiscard(0);
+          playDeal();
+
+          // then
+          expectPlayerViews([ 'pass-skat', 'pick-skat', 'put-skat', 'pick-skat', 'put-skat' ]);
+        });
+      });
+
+
+      describe('when only middlehand passes the skat', function() {
+
+        it('should allow play using only addressed observations', function() {
+
+          // given
+          pickAndDiscard(1);
+          submit('pass-skat', 2);
+
+          // when
+          pickAndDiscard(0);
+          playDeal();
+
+          // then
+          expectPlayerViews([ 'pick-skat', 'put-skat', 'pass-skat', 'pick-skat', 'put-skat' ]);
+        });
+      });
+
+
+      describe('when forehand and middlehand pass the skat', function() {
+
+        it('should allow play using only addressed observations', function() {
+
+          // given
+          submit('pass-skat', 1);
+          submit('pass-skat', 2);
+
+          // when
+          pickAndDiscard(0);
+          playDeal();
+
+          // then
+          expectPlayerViews([ 'pass-skat', 'pass-skat', 'pick-skat', 'put-skat' ]);
+        });
+      });
+
+
+      describe('when only rearhand passes the skat', function() {
+
+        it('should allow play using only addressed observations', function() {
+
+          // given
+          pickAndDiscard(1);
+          pickAndDiscard(2);
+
+          // when
+          submit('pass-skat', 0);
+          playDeal();
+
+          // then
+          expectPlayerViews([ 'pick-skat', 'put-skat', 'pick-skat', 'put-skat', 'pass-skat' ]);
+        });
+      });
+
+
+      describe('when forehand and rearhand pass the skat', function() {
+
+        it('should allow play using only addressed observations', function() {
+
+          // given
+          submit('pass-skat', 1);
+          pickAndDiscard(2);
+
+          // when
+          submit('pass-skat', 0);
+          playDeal();
+
+          // then
+          expectPlayerViews([ 'pass-skat', 'pick-skat', 'put-skat', 'pass-skat' ]);
+        });
+      });
+
+
+      describe('when middlehand and rearhand pass the skat', function() {
+
+        it('should allow play using only addressed observations', function() {
+
+          // given
+          pickAndDiscard(1);
+          submit('pass-skat', 2);
+
+          // when
+          submit('pass-skat', 0);
+          playDeal();
+
+          // then
+          expectPlayerViews([ 'pick-skat', 'put-skat', 'pass-skat', 'pass-skat' ]);
+        });
+      });
+
+
+      describe('when everyone passes the skat', function() {
+
+        it('should allow play using only addressed observations', function() {
+
+          // given
+          submit('pass-skat', 1);
+          submit('pass-skat', 2);
+
+          // when
+          submit('pass-skat', 0);
+          playDeal();
+
+          // then
+          expectPlayerViews([ 'pass-skat', 'pass-skat', 'pass-skat' ]);
+        });
+      });
+    });
+  });
 });
 
 
@@ -451,4 +678,53 @@ function forPlayer(transition, player) {
 function validCard(game, player) {
   const hand = game.state.hands[player];
   return hand.find(card => isValidTrickCard(card, game.state.currentTrick, hand, game.state.game.suit));
+}
+
+
+// A player view built only from addressed observations, not authoritative state.
+class PlayerView {
+  constructor(player) {
+    this.player = player;
+    this.hand = [];
+    this.trick = [];
+    this.game = null;
+    this.result = null;
+    this.observations = [];
+  }
+
+  /** @param {import('../src/types').Observation} observation */
+  observe(observation) {
+    this.observations.push(observation);
+
+    switch (observation.type) {
+    case 'deal':
+      this.hand = observation.cards;
+      break;
+    case 'declare':
+      this.game = observation.game;
+      break;
+    case 'pick-skat':
+      if (observation.actor === this.player) {
+        this.hand = this.hand.concat(observation.cards);
+      }
+      break;
+    case 'put-skat':
+      if (observation.actor === this.player) {
+        this.hand = this.hand.filter(card => !observation.cards.includes(card));
+      }
+      break;
+    case 'play-card':
+      this.trick.push([ observation.actor, observation.card ]);
+      if (observation.actor === this.player) {
+        this.hand = this.hand.filter(card => card !== observation.card);
+      }
+      break;
+    case 'trick-complete':
+      this.trick = [];
+      break;
+    case 'end':
+      this.result = observation.result;
+      break;
+    }
+  }
 }

@@ -8,6 +8,7 @@ import {
   Grand,
   Null,
   Ramsch,
+  Schieberamsch,
   Hand,
   Overt,
   Schneider,
@@ -598,6 +599,102 @@ describe('Results', function() {
       });
 
 
+      describe('Schieberamsch', function() {
+
+        for (const { context, passed, multiplier } of [
+          { context: 'when nobody passes the skat', passed: [], multiplier: 1 },
+          { context: 'when one player passes the skat', passed: [ 1 ], multiplier: 2 },
+          { context: 'when two players pass the skat', passed: [ 1, 2 ], multiplier: 4 },
+          { context: 'when all three players pass the skat', passed: [ 1, 2, 0 ], multiplier: 8 }
+        ]) {
+
+          describe(context, function() {
+
+            /** @return {Partial<import('../src/types').State>} */
+            function createState(winners) {
+              return {
+                ...ramschState(winners),
+                game: { suit: Schieberamsch },
+                skatExchange: { passed, completed: [ 1, 2, 0 ] }
+              };
+            }
+
+
+            it('should apply the pass multiplier to the loss', function() {
+
+              // given
+              const state = createState([ 0, 1, 2, 0, 1, 2, 0, 2, 0, 1 ]);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Loss,
+                player: null,
+                points: [ [ [ 'points', -76 * multiplier ] ], [], [] ]
+              });
+            });
+
+
+            it('should combine the pass multiplier with Jungfrau doubling', function() {
+
+              // given
+              const state = createState([ 0, 1, 1, 0, 1, 1, 0, 1, 0, 1 ]);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Loss,
+                player: null,
+                points: [ [ [ 'points', -152 * multiplier ] ], [], [] ]
+              });
+            });
+
+
+            it('should apply both multipliers to tied losses', function() {
+
+              // given
+              const state = createState([ 0, 0, 1, 1, 1, 1, 1, 1, 0, 0 ]);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Loss,
+                player: null,
+                points: [ [ [ 'points', -120 * multiplier ] ], [ [ 'points', -120 * multiplier ] ], [] ]
+              });
+            });
+
+
+            describe('when a player takes all ten tricks (Durchmarsch)', function() {
+
+              for (const player of [ 0, 1, 2 ]) {
+
+                it(`should apply the pass multiplier to player ${player}’s award`, function() {
+
+                  // given
+                  const state = createState(Array(10).fill(player));
+
+                  // when
+                  const result = calculateResults([ 0, 1, 2 ], state);
+
+                  // then
+                  expect(result).to.eql({
+                    outcome: Win,
+                    player: null,
+                    points: [ 0, 1, 2 ].map(seat => seat === player ? [ [ 'points', 120 * multiplier ] ] : [])
+                  });
+                });
+              }
+            });
+          });
+        }
+      });
     });
 
 

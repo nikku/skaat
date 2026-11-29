@@ -5,6 +5,7 @@ import {
   Grand,
   Clubs,
   Ramsch,
+  Schieberamsch,
   Hand,
   Null,
   Overt,
@@ -348,6 +349,352 @@ describe('Game', function() {
     });
 
 
+    it('should require a declarer for a suit game', function() {
+
+      // given
+      const game = allPassedGame();
+      const before = game.state;
+
+      // when
+      const declare = () => game.next('declare', null, { suit: Clubs });
+
+      // then
+      expect(declare).to.throw('requires a player');
+      expect(game.state).to.equal(before);
+    });
+
+
+    describe('Ramsch', function() {
+
+      it('should reject declaration modifiers', function() {
+
+        // given
+        const game = allPassedGame();
+        const before = game.state;
+
+        // when
+        const declare = () => game.next('declare', null, { suit: Ramsch, modifiers: Hand });
+
+        // then
+        expect(declare).to.throw('illegal modifiers');
+        expect(game.state).to.equal(before);
+      });
+
+
+      it('should not replace a won auction', function() {
+
+        // given
+        const game = wonAuction();
+        game.next('pass-skat', 0);
+        const before = game.state;
+
+        // when
+        const declare = () => game.next('declare', 0, { suit: Ramsch });
+
+        // then
+        expect(declare).to.throw('all-pass auction');
+        expect(game.state).to.equal(before);
+      });
+
+
+      it('should reject surrender', function() {
+
+        // given
+        const game = allPassedGame();
+        game.next('declare', null, { suit: Ramsch });
+        const before = game.state;
+
+        // when
+        const surrender = () => game.next('give-up', 1);
+
+        // then
+        expect(surrender).to.throw('cannot give up');
+        expect(game.state).to.equal(before);
+      });
+    });
+
+
+    describe('Schieberamsch', function() {
+
+      describe('declaration', function() {
+
+        it('should reject modifiers', function() {
+
+          // given
+          const game = allPassedGame();
+          const before = game.state;
+
+          // when
+          const declare = () => game.next('declare', null, { suit: Schieberamsch, modifiers: Hand });
+
+          // then
+          expect(declare).to.throw('illegal modifiers');
+          expect(game.state).to.equal(before);
+        });
+
+
+        it('should not replace a won auction', function() {
+
+          // given
+          const game = wonAuction();
+          game.next('pass-skat', 0);
+          const before = game.state;
+
+          // when
+          const declare = () => game.next('declare', 0, { suit: Schieberamsch });
+
+          // then
+          expect(declare).to.throw('all-pass auction');
+          expect(game.state).to.equal(before);
+        });
+      });
+
+
+      it('should reject surrender after the exchange', function() {
+
+        // given
+        const game = allPassedGame();
+        game.next('declare', null, { suit: Schieberamsch });
+        game.next('pass-skat', 1);
+        game.next('pass-skat', 2);
+        game.next('pass-skat', 0);
+        const before = game.state;
+
+        // when
+        const surrender = () => game.next('give-up', 1);
+
+        // then
+        expect(surrender).to.throw('cannot give up');
+        expect(game.state).to.equal(before);
+      });
+
+
+      describe('exchange validation', function() {
+
+        let game;
+
+        beforeEach(function() {
+          game = allPassedGame();
+          game.state.hands = [ AllCards.slice(10, 20), AllCards.slice(0, 10), AllCards.slice(20, 30) ];
+          game.state.skat = AllCards.slice(30);
+          game.next('declare', null, { suit: Schieberamsch });
+        });
+
+
+        it('should reject jack discards without changing state', function() {
+
+          // given
+          game.next('pick-skat', 1);
+          const before = game.state;
+          const snapshot = JSON.stringify(before);
+
+          // when
+          const discard = () => game.next('put-skat', 1, [ '♣J', '♣A' ]);
+
+          // then
+          expect(discard).to.throw('cannot discard jacks');
+          expect(game.state).to.equal(before);
+          expect(JSON.stringify(game.state)).to.equal(snapshot);
+        });
+
+
+        it('should require a discard after pickup', function() {
+
+          // given
+          game.next('pick-skat', 1);
+          const before = game.state;
+
+          // when
+          const pass = () => game.next('pass-skat', 1);
+
+          // then
+          expect(pass).to.throw('no transition');
+          expect(game.state).to.equal(before);
+        });
+
+
+        it('should reject pickup decisions out of order', function() {
+
+          // given
+          const before = game.state;
+
+          // when
+          const pass = () => game.next('pass-skat', 2);
+
+          // then
+          expect(pass).to.throw('unexpected actor');
+          expect(game.state).to.equal(before);
+        });
+
+
+        it('should not accept another declaration during the exchange', function() {
+
+          // given
+          const before = game.state;
+
+          // when
+          const declare = () => game.next('declare', 1, { suit: Ramsch });
+
+          // then
+          expect(declare).to.throw('no transition');
+          expect(game.state).to.equal(before);
+        });
+      });
+
+
+      describe('exchange order', function() {
+
+        let game, request, originalCards;
+
+        beforeEach(function() {
+          game = allPassedGame();
+          originalCards = [ ...game.state.hands.flat(), ...game.state.skat ].sort();
+          request = game.next('declare', null, { suit: Schieberamsch }).request;
+          expect(game.state.game).to.eql({ suit: Schieberamsch, modifiers: 0 });
+        });
+
+        function pickAndDiscard(player) {
+          expect(request).to.eql([ 'ask-pick-skat', player ]);
+          const incoming = game.state.skat.slice();
+          expect(game.next('pick-skat', player).request).to.eql([ 'ask-skat', player ]);
+          expect(game.state.hands[player]).to.have.length(12);
+          expect(incoming.every(card => game.state.hands[player].includes(card))).to.be.true;
+          const hand = game.state.hands[player];
+          request = game.next('put-skat', player, hand.filter(card => !card.endsWith('J')).slice(0, 2)).request;
+          expectConservedCards();
+        }
+
+        function pass(player) {
+          expect(request).to.eql([ 'ask-pick-skat', player ]);
+          request = game.next('pass-skat', player).request;
+          expectConservedCards();
+        }
+
+        function expectConservedCards() {
+          expect(game.state.hands.map(hand => hand.length)).to.eql([ 10, 10, 10 ]);
+          expect([ ...game.state.hands.flat(), ...game.state.skat ].sort()).to.eql(originalCards);
+        }
+
+        function expectCompletedExchange(passed) {
+          expect(request).to.eql([ 'ask-card', 1 ]);
+          expect(game.state.skatExchange).to.eql({ passed, completed: [ 1, 2, 0 ] });
+        }
+
+
+        it('should visit every player when everyone picks up the skat', function() {
+
+          // given
+          pickAndDiscard(1);
+          pickAndDiscard(2);
+
+          // when
+          pickAndDiscard(0);
+
+          // then
+          expectCompletedExchange([]);
+        });
+
+
+        it('should continue after only forehand passes', function() {
+
+          // given
+          pass(1);
+          pickAndDiscard(2);
+
+          // when
+          pickAndDiscard(0);
+
+          // then
+          expectCompletedExchange([ 1 ]);
+        });
+
+
+        it('should continue after only middlehand passes', function() {
+
+          // given
+          pickAndDiscard(1);
+          pass(2);
+
+          // when
+          pickAndDiscard(0);
+
+          // then
+          expectCompletedExchange([ 2 ]);
+        });
+
+
+        it('should continue after forehand and middlehand pass', function() {
+
+          // given
+          pass(1);
+          pass(2);
+
+          // when
+          pickAndDiscard(0);
+
+          // then
+          expectCompletedExchange([ 1, 2 ]);
+        });
+
+
+        it('should start play after only rearhand passes', function() {
+
+          // given
+          pickAndDiscard(1);
+          pickAndDiscard(2);
+
+          // when
+          pass(0);
+
+          // then
+          expectCompletedExchange([ 0 ]);
+        });
+
+
+        it('should start play after forehand and rearhand pass', function() {
+
+          // given
+          pass(1);
+          pickAndDiscard(2);
+
+          // when
+          pass(0);
+
+          // then
+          expectCompletedExchange([ 1, 0 ]);
+        });
+
+
+        it('should start play after middlehand and rearhand pass', function() {
+
+          // given
+          pickAndDiscard(1);
+          pass(2);
+
+          // when
+          pass(0);
+
+          // then
+          expectCompletedExchange([ 2, 0 ]);
+        });
+
+
+        it('should start play after everyone passes', function() {
+
+          // given
+          pass(1);
+          pass(2);
+
+          // when
+          pass(0);
+
+          // then
+          expectCompletedExchange([ 1, 2, 0 ]);
+        });
+      });
+    });
+
+
     it('should declare', function() {
 
       // given
@@ -675,25 +1022,113 @@ describe('Game', function() {
 
       describe('Ramsch', function() {
 
-        it.skip('should play all ten tricks', function() {
+        it('should play all ten tricks', function() {
+
+          // given
           const game = new Game();
+
           expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
           expect(game.next('pass', 2).request).to.eql([ 'ask-bid', 0 ]);
           expect(game.next('pass', 0).request).to.eql([ 'ask-bid', 1 ]);
-          let request = game.next('pass', 1).request;
 
-          expect(game.state.game).to.include({ suit: Ramsch, modifiers: 0 });
-          while (request[0] !== 'end') {
-            const [ , player ] = request;
-            request = game.next('play-card', player, validCard(game, player)).request;
+          // when
+          expect(game.next('pass', 1).request).to.eql([ 'ask-declare', null ]);
+
+          let next = game.next('declare', null, { suit: Ramsch }).request;
+
+          expect(game.state.game).to.include({
+            suit: Ramsch,
+            modifiers: 0
+          });
+
+          while (next) {
+
+            const [ action, player ] = next;
+
+            if (action === 'ask-card') {
+              expect(player).to.exist;
+
+              const card = validCard(game, player);
+
+              next = game.next('play-card', player, card).request;
+
+              continue;
+            }
+
+            if (action === 'end') {
+              break;
+            }
+
+            expect(action).not.to.exist;
           }
 
+          // then
           expect(game.state.tricks).to.have.length(10);
           expect(game.state.result).to.exist;
+          expect(game.state.player).to.equal(null);
+          expect(game.getResult().player).to.equal(null);
+        });
+
+        describe('when forehand can take every trick', function() {
+
+          it('should award a Durchmarsch without designating a declarer', function() {
+
+            // given
+            const game = durchmarschGame();
+
+            // when
+            let next = game.next('declare', null, { suit: Ramsch }).request;
+
+            while (next[0] !== 'end') {
+              const player = next[1];
+              next = game.next('play-card', player, validCard(game, player)).request;
+            }
+
+            // then
+            expect(game.state.tricksByPlayer.map(tricks => tricks.length)).to.eql([ 0, 10, 0 ]);
+            expect(game.getResult()).to.eql({
+              outcome: 'win',
+              player: null,
+              points: [ [], [ [ 'points', 120 ] ], [] ]
+            });
+            expect(game.state.tricks.flat().map(play => play[1]).concat(game.state.skat).sort())
+              .to.eql(AllCards.slice().sort());
+          });
         });
       });
 
 
+      describe('Schieberamsch', function() {
+
+        describe('when everyone passes the skat and forehand takes every trick', function() {
+
+          it('should multiply the Durchmarsch award without designating a declarer', function() {
+
+            // given
+            const game = durchmarschGame();
+            game.next('declare', null, { suit: Schieberamsch });
+            game.next('pass-skat', 1);
+            game.next('pass-skat', 2);
+
+            // when
+            let next = game.next('pass-skat', 0).request;
+            while (next[0] !== 'end') {
+              const player = next[1];
+              next = game.next('play-card', player, validCard(game, player)).request;
+            }
+
+            // then
+            expect(game.state.tricksByPlayer.map(tricks => tricks.length)).to.eql([ 0, 10, 0 ]);
+            expect(game.getResult()).to.eql({
+              outcome: 'win',
+              player: null,
+              points: [ [], [ [ 'points', 960 ] ], [] ]
+            });
+            expect(game.state.tricks.flat().map(play => play[1]).concat(game.state.skat).sort())
+              .to.eql(AllCards.slice().sort());
+          });
+        });
+      });
     });
 
   });
@@ -735,6 +1170,7 @@ describe('Game', function() {
 });
 
 
+
 // helpers ////////////////
 
 function wonAuction() {
@@ -743,6 +1179,29 @@ function wonAuction() {
   game.next('pass', 2);
   game.next('bid', 0, 24);
   game.next('pass', 1);
+  return game;
+}
+
+
+function allPassedGame() {
+  const game = new Game();
+  game.next('start');
+  for (const player of [ 2, 0, 1 ]) {
+    game.next('pass', player);
+  }
+  return game;
+}
+
+
+function durchmarschGame() {
+  const game = allPassedGame();
+  const hand = /** @type {import('../src/types').Card[]} */ ([
+    '♣J', '♠J', '♥J', '♦J', '♣A', '♣10', '♣K', '♣Q', '♣9', '♣8'
+  ]);
+  const skat = /** @type {import('../src/types').Card[]} */ ([ '♦7', '♦8' ]);
+  const remaining = AllCards.filter(card => !hand.includes(card) && !skat.includes(card));
+  game.state.hands = [ remaining.slice(0, 10), hand, remaining.slice(10) ];
+  game.state.skat = skat;
   return game;
 }
 

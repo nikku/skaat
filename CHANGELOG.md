@@ -8,6 +8,7 @@ ___Note:__ Yet to be released changes appear here._
 
 * `FEAT`: support pluggable bot strategies
 * `FEAT`: add `Automa.reset()` to reuse bots across games
+* `FEAT`: support Ramsch and Schieberamsch, including Jungfrau and Durchmarsch
 * `FEAT`: separate skat pickup from declaration
 * `FEAT`: return addressed, player-visible observation snapshots from the core
 * `FIX`: apply Contra, Re and Bock multipliers without counting partial modifier masks
@@ -25,6 +26,7 @@ ___Note:__ Yet to be released changes appear here._
 
 * `Result.player` identifies the declarer and is `null` for Ramsch variants.
 * Won auctions request `ask-pick-skat` before `ask-declare`; pickup cannot be repeated.
+* Declare Ramsch variants with actor `null` after all-pass, not after a won auction.
 * Strategies implement `chooseSkat`; `chooseDeclaration` only declares. Pickup, discard, and declaration receive prospective `game`.
 * `Game.next()` returns `{ request, observations }`; observations are `[ observation, player ]` pairs.
 * Replace `Automa.observeBid`, `observeDeclaration`, and `observeTrick` with `observe(observation, player)`.

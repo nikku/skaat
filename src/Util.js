@@ -7,6 +7,7 @@ import {
   Jack,
   Null,
   Ramsch,
+  Schieberamsch,
   Grand
 } from './Constants.js';
 
@@ -55,7 +56,7 @@ export const TRUMP_ORDER = AllSuits.reduce((trumps, suit) => {
       return scoreKeyed([]);
     }
 
-    if (suit === Ramsch || suit === Grand) {
+    if (suit === Ramsch || suit === Schieberamsch || suit === Grand) {
       return scoreKeyed(JACKS);
     }
 

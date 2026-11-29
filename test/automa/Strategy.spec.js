@@ -8,11 +8,194 @@ import {
   Hand,
   NoModifiers,
   Null,
-  Overt
+  Overt,
+  Ramsch,
+  Schieberamsch,
+  AllCards,
+  isValidTrickCard
 } from '../../src/index.js';
 
 
 describe('bot strategies', function() {
+
+  describe('Schieberamsch', function() {
+
+    it('should handle offered skat through generic pickup, discard and observation hooks', function() {
+
+      // given
+      const events = [ [], [], [] ];
+      const offers = [];
+      const discards = [];
+      class Strategy extends DefaultStrategy {
+        chooseSkat(context, hand) {
+          offers.push({ context, hand: hand.slice() });
+          return context.player === 2
+            ? /** @type {['pass-skat']} */ ([ 'pass-skat' ]) : super.chooseSkat(context, hand);
+        }
+
+        dropSkat(context, hand) {
+          const cards = super.dropSkat(context, hand);
+          discards.push({ context, cards });
+          return cards;
+        }
+
+        observeSkat(context, observation) {
+          events[context.player].push(observation);
+        }
+      }
+      const game = new Game();
+      const bots = [ 0, 1, 2 ].map(() => new Automa(new Strategy()));
+
+      // when
+      game.next('start');
+      game.next('pass', 2);
+      game.next('pass', 0);
+      game.next('pass', 1);
+      let next = act(game, bots, 'declare', null, { suit: Schieberamsch });
+
+      while (next[0] !== 'ask-card') {
+        const [ step, player ] = next;
+        const [ action, ...args ] = bots[player].next(game, step, player);
+        const incoming = game.state.skat.slice();
+        next = act(game, bots, action, player, ...args);
+
+        for (const seat of [ 0, 1, 2 ]) {
+          const observation = events[seat][events[seat].length - 1];
+
+          if (seat === player && action !== 'pass-skat') {
+            expect(observation.cards).to.eql(action === 'pick-skat' ? incoming : game.state.skat);
+          } else {
+            expect(observation).not.to.have.property('cards');
+          }
+        }
+      }
+
+      // then
+      expect(offers.map(offer => offer.context.player)).to.eql([ 1, 2, 0 ]);
+      expect(offers.every(offer => offer.hand.length === 10)).to.be.true;
+      expect(offers.every(offer => offer.context.game.suit === Schieberamsch &&
+      offer.context.game.player === null && offer.context.game.modifiers === 0)).to.be.true;
+      expect(discards).to.have.length(2);
+      expect(discards.every(discard => discard.cards.every(card => !card.endsWith('J')))).to.be.true;
+      expect(discards.map(discard => discard.context)).to.eql([ 1, 0 ].map(player => ({
+        player, phase: 'discard', bid: null, game: { suit: Schieberamsch, modifiers: 0, player: null }
+      })));
+      expect(game.state.skatExchange).to.eql({ passed: [ 2 ], completed: [ 1, 2, 0 ] });
+
+      for (const observations of events) {
+        expect(observations.map(({ player, action }) => ({ player, action }))).to.eql([
+          { player: 1, action: 'pick-skat' },
+          { player: 1, action: 'put-skat' },
+          { player: 2, action: 'pass-skat' },
+          { player: 0, action: 'pick-skat' },
+          { player: 0, action: 'put-skat' }
+        ]);
+      }
+    });
+
+
+    it('should pick up the skat for an already declared Schieberamsch', function() {
+
+      // given
+      const strategy = new DefaultStrategy();
+      strategy.evaluateHand = () => {
+        throw new Error('Schieberamsch is already declared');
+      };
+      const bot = new Automa(strategy);
+      const game = new Game();
+      game.next('start');
+      game.next('pass', 2);
+      game.next('pass', 0);
+      game.next('pass', 1);
+      const declaration = game.next('declare', null, { suit: Schieberamsch });
+
+      // when
+      const [ pickup ] = bot.next(game, ...declaration.request);
+      const picked = game.next(pickup, 1);
+
+      // then
+      expect(pickup).to.equal('pick-skat');
+      expect(picked.request).to.eql([ 'ask-skat', 1 ]);
+      expect(game.state.hands[1]).to.have.length(12);
+    });
+
+
+    it('should exclude jacks when discarding in Schieberamsch', function() {
+
+      // given
+      const strategy = new DefaultStrategy();
+      strategy.evaluateHand = () => {
+        throw new Error('Schieberamsch is already declared');
+      };
+      const bot = new Automa(strategy);
+      const game = new Game();
+      game.next('start');
+      game.state.hands = [ AllCards.slice(10, 20), AllCards.slice(0, 10), AllCards.slice(20, 30) ];
+      game.state.skat = AllCards.slice(30);
+      game.next('pass', 2);
+      game.next('pass', 0);
+      game.next('pass', 1);
+      game.next('declare', null, { suit: Schieberamsch });
+      game.next('pick-skat', 1);
+
+      // when
+      const [ discard, cards ] = bot.next(game, 'ask-skat', 1);
+      const { request } = game.next(discard, 1, cards);
+
+      // then
+      expect(request).to.eql([ 'ask-pick-skat', 2 ]);
+      expect(game.state.hands[1]).to.have.length(10);
+      expect(game.state.skat).to.have.length(2);
+      expect(game.state.skat.every(card => !card.endsWith('J'))).to.be.true;
+    });
+  });
+
+
+  describe('Ramsch', function() {
+
+    it('should play Ramsch through existing requests and observations', function() {
+
+      // given
+      const observations = [];
+      const requests = [];
+      class Strategy extends DefaultStrategy {
+        observeDeclaration(context, declaration) {
+          observations.push(declaration);
+        }
+
+        chooseCard(context, hand, trick) {
+          requests.push(context);
+          return hand.find(card => isValidTrickCard(card, trick, hand, context.game.suit));
+        }
+      }
+      const game = new Game();
+      const bots = [ 0, 1, 2 ].map(() => new Automa(new Strategy()));
+
+      // when
+      game.next('start');
+      game.next('pass', 2);
+      game.next('pass', 0);
+      game.next('pass', 1);
+      let next = act(game, bots, 'declare', null, { suit: Ramsch });
+
+      expect(observations).to.eql(Array(3).fill({ player: null, suit: Ramsch, modifiers: 0 }));
+
+      while (next[0] !== 'end') {
+        const [ step, player ] = next;
+        const [ action, ...args ] = bots[player].next(game, step, player);
+        next = act(game, bots, action, player, ...args);
+      }
+
+      // then
+      expect(requests).to.have.length(30);
+      expect(requests.every(context => context.game.player === null)).to.be.true;
+      expect(game.state.tricks).to.have.length(10);
+      expect(game.state.hands.flat()).to.have.length(0);
+      expect(game.state.tricks.flat().map(play => play[1]).concat(game.state.skat).sort()).to.eql(AllCards.slice().sort());
+
+      expect(game.getResult()).to.exist;
+    });
+  });
 
 
   /** @return {import('../../src/automa/types').Strategy} */
@@ -157,6 +340,37 @@ describe('bot strategies', function() {
         expect(decision).to.eql([ 'pass-skat' ]);
         expect(contexts).to.eql([
           { player: 0, phase: 'pickup', bid: 18, game: { suit: null, modifiers: Hand, player: 0 } }
+        ]);
+      });
+    });
+
+
+    describe('after Schieberamsch is declared', function() {
+
+      it('should provide the declared game to the pickup decision', function() {
+
+        // given
+        const strategy = createStrategy();
+        const contexts = [];
+        strategy.chooseSkat = (context) => {
+          contexts.push(context);
+          return [ 'pass-skat' ];
+        };
+        const bot = new Automa(strategy);
+        const game = new Game();
+        game.next('start');
+        game.next('pass', 2);
+        game.next('pass', 0);
+        game.next('pass', 1);
+        game.next('declare', null, { suit: Schieberamsch });
+
+        // when
+        const decision = bot.next(game, 'ask-pick-skat', 1);
+
+        // then
+        expect(decision).to.eql([ 'pass-skat' ]);
+        expect(contexts).to.eql([
+          { player: 1, phase: 'pickup', bid: null, game: { suit: Schieberamsch, modifiers: 0, player: null } }
         ]);
       });
     });
