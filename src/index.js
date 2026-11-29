@@ -36,6 +36,12 @@ export { Automa, DefaultStrategy } from './automa/index.js';
  * @typedef { import('./automa/types').BidObservation } ImportedBidObservation
  * @typedef { import('./automa/types').ObserveDeclarationContext } ImportedObserveDeclarationContext
  * @typedef { import('./automa/types').DeclarationObservation } ImportedDeclarationObservation
+ * @typedef { import('./automa/types').SkatAction } ImportedSkatAction
+ * @typedef { import('./automa/types').SkatObservation } ImportedSkatObservation
+ * @typedef { import('./types').Observation } ImportedObservation
+ * @typedef { import('./types').AddressedObservation } ImportedAddressedObservation
+ * @typedef { import('./types').Transition } ImportedTransition
+ * @typedef { import('./types').ObservedGame } ImportedObservedGame
  */
 
 // Indirect aliases keep bio-dts from removing these public type exports.
@@ -57,4 +63,10 @@ export { Automa, DefaultStrategy } from './automa/index.js';
  * @typedef {ImportedBidObservation} BidObservation
  * @typedef {ImportedObserveDeclarationContext} ObserveDeclarationContext
  * @typedef {ImportedDeclarationObservation} DeclarationObservation
+ * @typedef {ImportedSkatAction} SkatAction
+ * @typedef {ImportedSkatObservation} SkatObservation
+ * @typedef {ImportedObservation} Observation
+ * @typedef {ImportedAddressedObservation} AddressedObservation
+ * @typedef {ImportedTransition} Transition
+ * @typedef {ImportedObservedGame} ObservedGame
  */

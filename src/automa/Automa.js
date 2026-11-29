@@ -1,12 +1,10 @@
 /**
  * @typedef { import('../types').Player } Player
  * @typedef { import('../types').GameStep } GameStep
- * @typedef { import('../types').Trick } Trick
  *
  * @typedef { import('../Game').default } Game
  *
  * @typedef { import('./types').Strategy } Strategy
- * @typedef { import('./types').BidObservation } BidObservation
  */
 
 import DefaultStrategy from './DefaultStrategy.js';
@@ -36,8 +34,7 @@ export default function Automa(strategy = DefaultStrategy.instance()) {
         player,
         phase: 'declare',
         bid: game.state.bidding && game.state.bidding.bid || null,
-        pickedSkat,
-        ...(pickedSkat ? { skat: game.state.skat } : {})
+        pickedSkat
       }, game.state.hands[player]);
     }
 
@@ -71,8 +68,7 @@ export default function Automa(strategy = DefaultStrategy.instance()) {
             modifiers,
             player: game.state.player
           },
-          player,
-          ...(player === game.state.player && !(modifiers & Hand) ? { skat: game.state.skat } : {})
+          player
         },
         hand,
         currentTrick
@@ -102,49 +98,46 @@ export default function Automa(strategy = DefaultStrategy.instance()) {
   };
 
   /**
-   * Notify this bot of an accepted auction action.
+   * Deliver a core observation addressed to this player.
    *
-   * @param {Player} player Observing bot's seat.
-   * @param {BidObservation} observation Accepted public action and its actor.
+   * @param {import('../types').Observation} observation
+   * @param {Player} player Observing player.
    */
-  this.observeBid = function(player, observation) {
-    strategy.observeBid({ player }, observation);
-  };
+  this.observe = function(observation, player) {
+    switch (observation.type) {
+    case 'bid':
+    case 'ack':
+    case 'pass':
+      strategy.observeBid({ player }, {
+        player: observation.actor,
+        action: observation.type,
+        bid: observation.bid
+      });
+      break;
 
-  /**
-   * Notify this bot of the accepted declaration before card play.
-   *
-   * @param {Game} game
-   * @param {Player} player Observing bot's seat.
-   */
-  this.observeDeclaration = function(game, player) {
-    const { suit, modifiers } = game.state.game;
-
-    strategy.observeDeclaration({ player }, {
-      player: game.state.player,
-      suit,
-      modifiers
-    });
-  };
-
-  /**
-   * Notify this bot of a completed trick, including the final trick.
-   *
-   * @param {Game} game
-   * @param {Player} player Bot seat, not the player who completed the trick.
-   * @param {Trick} trick
-   */
-  this.observeTrick = function(game, player, trick) {
-    const { suit, modifiers } = game.state.game;
-
-    strategy.observeTrick({
-      player,
-      game: {
-        suit,
-        modifiers,
-        player: game.state.player
+    case 'pick-skat':
+    case 'put-skat':
+      if (strategy.observeSkat) {
+        strategy.observeSkat({ player }, {
+          player: observation.actor,
+          action: observation.type,
+          ...(observation.cards ? { cards: observation.cards } : {})
+        });
       }
-    }, trick);
+      break;
+
+    case 'declare': {
+      strategy.observeDeclaration({ player }, {
+        ...observation.game
+      });
+      break;
+    }
+
+    case 'trick-complete': {
+      strategy.observeTrick({ player, game: observation.game }, observation.trick);
+      break;
+    }
+    }
   };
 
   this.reset = function() {

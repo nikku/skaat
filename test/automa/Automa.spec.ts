@@ -78,9 +78,8 @@ const customStrategy: Strategy = {
 
 new Automa(customStrategy);
 bot.next(game, 'ask-bid', 0);
-bot.observeBid(0, { player: 1, action: 'bid', bid: 24 });
-bot.observeDeclaration(game, 0);
-bot.observeTrick(game, 0, [ [ 0, '♣7' ], [ 1, '♣8' ], [ 2, '♣9' ] ]);
+bot.observe({ type: 'bid', actor: 1, bid: 24 }, 0);
+bot.observe({ type: 'declare', actor: 0, game: { suit: Clubs, modifiers: 0, player: 0 } }, 0);
 bot.reset();
 defaultBot.reset();
 

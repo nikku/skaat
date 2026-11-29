@@ -1,6 +1,7 @@
 import {
   Card,
   GameModifiers,
+  ObservedGame,
   Player,
   Suit,
   Trick
@@ -38,28 +39,29 @@ export type AcknowledgeBidContext = EvaluationContext & {
 export type ChooseDeclarationContext = EvaluationContext & {
   phase: 'declare',
   /** Whether the skat has been picked up, as recorded by the engine. */
-  pickedSkat: boolean,
-  /** Current skat, only after this player has seen it. */
-  skat?: Card[]
+  pickedSkat: boolean
 };
 
 export type BidDecision = [ 'bid', number ] | [ 'pass' ];
 export type AcknowledgeDecision = [ 'ack' ] | [ 'pass' ];
 export type DeclarationDecision = [ 'pick-skat' ] | [ 'declare', Game ];
 
+export type SkatAction = 'pick-skat' | 'put-skat';
+
+export type SkatObservation = {
+  player: Player | null,
+  action: SkatAction,
+  /** Received or discarded cards, visible only to the acting player. */
+  cards?: Card[]
+};
+
 export type DropSkatContext = EvaluationContext & {
   phase: 'discard'
 };
 
 export type ChooseCardContext = {
-  game: {
-    suit: Suit,
-    modifiers: GameModifiers,
-    player: Player
-  },
-  player: Player,
-  /** Own discarded skat, only for the declarer after pickup. */
-  skat?: Card[]
+  game: ObservedGame,
+  player: Player
 };
 
 export type ObserveTrickContext = ChooseCardContext;
@@ -80,9 +82,7 @@ export type BidObservation = {
 export type ObserveDeclarationContext = ObserveBidContext;
 
 /** Accepted declaration, including engine-managed modifiers such as Hand. */
-export type DeclarationObservation = Game & {
-  player: Player
-};
+export type DeclarationObservation = ObservedGame;
 
 /**
  * Treat inputs as read-only. Decisions must be legal and leave persistent state unchanged.
@@ -117,6 +117,9 @@ export interface Strategy {
 
   /** Observe the accepted declaration before the first card is played. */
   observeDeclaration(context: ObserveDeclarationContext, observation: DeclarationObservation): void;
+
+  /** Observe an accepted skat action; only its actor sees the exchanged cards. */
+  observeSkat?(context: ObserveBidContext, observation: SkatObservation): void;
 
   /** Observe a completed trick, including the final trick. */
   observeTrick(context: ObserveTrickContext, trick: Trick): void;
