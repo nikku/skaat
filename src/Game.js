@@ -318,6 +318,9 @@ export default function Game(options, init) {
         if (skat.length !== 2) {
           throw new Error('must put two cards to skat');
         }
+        if (skat[0] === skat[1]) {
+          throw new Error('must put two distinct cards to skat');
+        }
 
         const updatedHands = hands.slice();
 
@@ -332,7 +335,7 @@ export default function Game(options, init) {
         state = {
           ...state,
           hands: updatedHands,
-          skat
+          skat: skat.slice()
         };
 
         return [ 'ask-declare', player ];

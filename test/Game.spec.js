@@ -12,7 +12,8 @@ import {
   Schneider,
   NoModifiers,
   isValidTrickCard,
-  getTrickWinner
+  getTrickWinner,
+  AllCards
 } from '../src/index.js';
 
 
@@ -99,6 +100,135 @@ describe('Game', function() {
       expect(game.state.hands[1]).to.eql(newHand);
       expect(game.state.skat).to.eql(newSkat);
       expect(game.state.game.modifiers & Hand).to.eql(0);
+    });
+
+
+    it('should preserve cards and previous state across pickup and discard', function() {
+
+      // given
+      const game = new Game();
+      game.next('start');
+      game.next('pass', 2);
+      game.next('bid', 0, 24);
+      game.next('pass', 1);
+      const dealt = game.state;
+      const cards = [ ...dealt.hands.flat(), ...dealt.skat ].sort();
+
+      // when
+      game.next('pick-skat', 0);
+      const picked = game.state;
+      const discard = picked.hands[0].slice(0, 2);
+      const request = game.next('put-skat', 0, discard);
+
+      // then
+      expect(request).to.eql([ 'ask-declare', 0 ]);
+      expect(dealt.hands.map(hand => hand.length)).to.eql([ 10, 10, 10 ]);
+      expect(picked.hands[0]).to.have.length(12);
+      expect(game.state.hands.map(hand => hand.length)).to.eql([ 10, 10, 10 ]);
+      expect(game.state.skat).to.eql(discard);
+      expect([ ...game.state.hands.flat(), ...game.state.skat ].sort()).to.eql(cards);
+      expect(game.state.game.modifiers & Hand).to.equal(0);
+    });
+
+
+    it('should allow declarer jacks to be discarded', function() {
+
+      // given
+      const game = new Game();
+      game.next('start');
+      game.state.hands = [ AllCards.slice(0, 10), AllCards.slice(10, 20), AllCards.slice(20, 30) ];
+      game.state.skat = AllCards.slice(30);
+      game.next('pass', 2);
+      game.next('bid', 0, 24);
+      game.next('pass', 1);
+      game.next('pick-skat', 0);
+
+      // when
+      const request = game.next('put-skat', 0, [ '♣J', '♣A' ]);
+
+      // then
+      expect(request).to.eql([ 'ask-declare', 0 ]);
+      expect(game.state.skat).to.eql([ '♣J', '♣A' ]);
+      expect(game.state.game.modifiers & Hand).to.equal(0);
+    });
+
+
+    describe('discard validation', function() {
+
+      let game;
+      let snapshot;
+
+      beforeEach(function() {
+        game = wonAuction();
+        game.next('pick-skat', 0);
+        snapshot = JSON.stringify(game.state);
+      });
+
+
+      for (const count of [ 0, 1, 3 ]) {
+
+        it(`should reject ${count} discarded cards without changing state`, function() {
+
+          // given
+          const before = game.state;
+          const cards = before.hands[0].slice(0, count);
+
+          // when
+          const discard = () => game.next('put-skat', 0, cards);
+
+          // then
+          expect(discard).to.throw('must put two cards');
+          expect(game.state).to.equal(before);
+          expect(JSON.stringify(game.state)).to.equal(snapshot);
+        });
+      }
+
+
+      it('should reject duplicate discards without changing state', function() {
+
+        // given
+        const before = game.state;
+        const card = before.hands[0][0];
+
+        // when
+        const discard = () => game.next('put-skat', 0, [ card, card ]);
+
+        // then
+        expect(discard).to.throw('must put two distinct cards');
+        expect(game.state).to.equal(before);
+        expect(JSON.stringify(game.state)).to.equal(snapshot);
+      });
+
+
+      it('should reject discarding another player’s card without changing state', function() {
+
+        // given
+        const before = game.state;
+        const cards = [ before.hands[0][0], before.hands[1][0] ];
+
+        // when
+        const discard = () => game.next('put-skat', 0, cards);
+
+        // then
+        expect(discard).to.throw('cannot drop what is not on your hand');
+        expect(game.state).to.equal(before);
+        expect(JSON.stringify(game.state)).to.equal(snapshot);
+      });
+
+
+      it('should retain an engine-owned copy of accepted discards', function() {
+
+        // given
+        const cards = game.state.hands[0].slice(0, 2);
+        const expected = cards.slice();
+        game.next('put-skat', 0, cards);
+
+        // when
+        cards.pop();
+
+        // then
+        expect(game.state.skat).to.eql(expected);
+      });
     });
 
 
@@ -496,6 +626,16 @@ describe('Game', function() {
 
 
 // helpers ////////////////
+
+function wonAuction() {
+  const game = new Game();
+  game.next('start');
+  game.next('pass', 2);
+  game.next('bid', 0, 24);
+  game.next('pass', 1);
+  return game;
+}
+
 
 function validCard(game, player) {
 
