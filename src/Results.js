@@ -123,9 +123,9 @@ function calculateNullResults(players, state) {
   const points = (
     (basePoints) *
     (outcome === Win && 1 || -2) *
-    (modifiers & Contra && 2 || 1) *
-    (modifiers & Re && 2 || 1) *
-    (modifiers & Bock && 2 || 1)
+    ((modifiers & Contra) === Contra ? 2 : 1) *
+    ((modifiers & Re) === Re ? 2 : 1) *
+    ((modifiers & Bock) === Bock ? 2 : 1)
   );
 
   return {
@@ -197,9 +197,9 @@ function calculateSuitResults(players, state) {
     basePoints *
     gameModifier *
     (outcome === Win ? 1 : -2) *
-    (modifiers & Contra ? 2 : 1) *
-    (modifiers & Re ? 2 : 1) *
-    (modifiers & Bock ? 2 : 1)
+    ((modifiers & Contra) === Contra ? 2 : 1) *
+    ((modifiers & Re) === Re ? 2 : 1) *
+    ((modifiers & Bock) === Bock ? 2 : 1)
   );
 
   return {
