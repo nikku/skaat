@@ -220,6 +220,43 @@ describe('Results', function() {
           });
 
 
+          describe('skat points', function() {
+
+            it('should count the skat when deciding whether the declarer won', function() {
+
+              // given
+              const state = declarerState(suit, FIFTY_NINE_POINTS, NoModifiers, [ '♠J', '♦7' ]);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Win,
+                player: 1,
+                points: [ [], [ [ 'points', 2 * value ] ], [] ]
+              });
+            });
+
+
+            it('should count the skat when determining Schneider', function() {
+
+              // given
+              const state = declarerState(suit, EIGHTY_NINE_POINTS, NoModifiers, [ '♥J', '♦7' ]);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Win,
+                player: 1,
+                points: [ [], [ [ 'points', 3 * value ] ], [] ]
+              });
+            });
+          });
+
+
         });
       }
 
@@ -257,6 +294,15 @@ const SIXTY_ONE_POINTS = [ '♣A', '♠A', '♥A', '♦A', '♣10', '♣K', '♣
 
 /** @type {Card[]} */
 const SIXTY_POINTS = [ '♣A', '♠A', '♥A', '♦A', '♣10', '♣K', '♣J', '♣7', '♠7' ];
+
+/** @type {Card[]} */
+const FIFTY_NINE_POINTS = [ '♣A', '♠A', '♥A', '♦A', '♣10', '♣Q', '♣J', '♣7', '♠7' ];
+
+
+/** @type {Card[]} */
+const EIGHTY_NINE_POINTS = [
+  '♣A', '♠A', '♥A', '♦A', '♣10', '♠10', '♥10', '♦10', '♣Q', '♣J', '♣7', '♠7'
+];
 
 
 /**
