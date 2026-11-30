@@ -6,6 +6,7 @@ All notable changes to [skaat](https://github.com/nikku/skaat) are documented he
 
 ___Note:__ Yet to be released changes appear here._
 
+* `FEAT`: count all matadors, not only Jacks ([#4](https://github.com/nikku/skaat/pull/4))
 * `FEAT`: support pluggable bot strategies
 * `FEAT`: add `Automa.reset()` to reuse bots across games
 * `FEAT`: support Ramsch and Schieberamsch, including Jungfrau and Durchmarsch
@@ -37,6 +38,7 @@ ___Note:__ Yet to be released changes appear here._
 * Remove `pickedSkat` from declaration context; use `game.modifiers & Hand`.
 * Rename `Game.state.playerTricks` to `Game.state.tricksByPlayer`.
 * Rename the `GameState` type to `DeclaredGame`.
+* Rename `Game.state.jacks` to `Game.state.matadors` ([#4](https://github.com/nikku/skaat/pull/4))
 
 ## 0.3.1
 
