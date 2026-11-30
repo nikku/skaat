@@ -109,7 +109,7 @@ function calculateNullResults(players, state) {
     result = {}
   } = state;
 
-  const outcome = result.outcome || tricksByPlayer[player].length === 0 ? Win : Loss;
+  const outcome = result.outcome || (tricksByPlayer[player].length === 0 ? Win : Loss);
 
   const modifierMap = {
     [ 0 ]: 23,
