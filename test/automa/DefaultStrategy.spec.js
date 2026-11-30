@@ -112,16 +112,16 @@ describe('default strategy', function() {
           phases.push(context.phase);
           return { suit: Null, modifiers: Hand, value: 35 };
         };
-        const bot = new Automa(strategy);
+        const bot = new Automa({ player: 0, strategy });
         game.next('start');
         game.next('pass', 2);
         game.next('bid', 0, 35);
         game.next('pass', 1);
 
         // when
-        const [ action ] = bot.next(game, 'ask-pick-skat', 0);
+        const [ action ] = bot.next(game, 'ask-pick-skat');
         game.next(action, 0);
-        const [ declaration, value ] = bot.next(game, 'ask-declare', 0);
+        const [ declaration, value ] = bot.next(game, 'ask-declare');
         game.next(declaration, 0, value);
 
         // then
@@ -142,7 +142,7 @@ describe('default strategy', function() {
         strategy.evaluateHand = () => {
           throw new Error('Schieberamsch is already declared');
         };
-        const bot = new Automa(strategy);
+        const bot = new Automa({ player: 1, strategy });
         const game = new Game();
         game.next('start');
         game.next('pass', 2);
@@ -151,7 +151,7 @@ describe('default strategy', function() {
         const declaration = game.next('declare', null, { suit: Schieberamsch });
 
         // when
-        const [ pickup ] = bot.next(game, ...declaration.request);
+        const [ pickup ] = bot.next(game, declaration.request[0]);
         const picked = game.next(pickup, 1);
 
         // then
@@ -171,20 +171,20 @@ describe('default strategy', function() {
       const game = new Game();
       const strategy = new DefaultStrategy();
       strategy.evaluateHand = () => ({ suit: Clubs, modifiers: NoModifiers, value: 24 });
-      const bot = new Automa(strategy);
+      const bot = new Automa({ player: 0, strategy });
       game.next('start');
       game.next('pass', 2);
       game.next('bid', 0, 24);
       game.next('pass', 1);
-      const [ pickup ] = bot.next(game, 'ask-pick-skat', 0);
+      const [ pickup ] = bot.next(game, 'ask-pick-skat');
 
       // when
       game.next(pickup, 0);
-      const [ discard, cards ] = bot.next(game, 'ask-skat', 0);
+      const [ discard, cards ] = bot.next(game, 'ask-skat');
       game.next(discard, 0, cards);
 
       // then
-      expect(bot.next(game, 'ask-declare', 0)).to.eql([
+      expect(bot.next(game, 'ask-declare')).to.eql([
         'declare', { suit: Clubs, modifiers: NoModifiers }
       ]);
       expect(game.state.game.modifiers & Hand).to.equal(0);
@@ -271,7 +271,7 @@ describe('default strategy', function() {
         strategy.evaluateHand = () => {
           throw new Error('Schieberamsch is already declared');
         };
-        const bot = new Automa(strategy);
+        const bot = new Automa({ player: 1, strategy });
         const game = new Game();
         game.next('start');
         game.state.hands = [ AllCards.slice(10, 20), AllCards.slice(0, 10), AllCards.slice(20, 30) ];
@@ -283,7 +283,7 @@ describe('default strategy', function() {
         game.next('pick-skat', 1);
 
         // when
-        const [ discard, cards ] = bot.next(game, 'ask-skat', 1);
+        const [ discard, cards ] = bot.next(game, 'ask-skat');
         const { request } = game.next(discard, 1, cards);
 
         // then

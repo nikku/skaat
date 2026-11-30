@@ -279,7 +279,7 @@ export default class DefaultStrategy {
    */
   observeDeclaration(context, observation) {}
 
-  /** Clear state for a new game. */
+  /** Clear per-game state; preserve learned state across games. */
   reset() {}
 
   static instance() {

@@ -28,8 +28,8 @@ import type {
 } from '../..';
 
 const strategy: Strategy = new DefaultStrategy();
-const bot = new Automa(strategy);
-const defaultBot = new Automa();
+const bot = new Automa({ player: 0, strategy });
+const defaultBot = new Automa({ player: 1 });
 const game = new Game();
 const declaration: DeclaredGame = { suit: Clubs, modifiers: 0, jacks: 1 };
 const tricks: State['tricksByPlayer'] = [];
@@ -84,12 +84,34 @@ const customStrategy: Strategy = {
   }
 };
 
-new Automa(customStrategy);
-bot.next(game, 'ask-bid', 0);
-bot.observe({ type: 'bid', actor: 1, bid: 24 }, 0);
-bot.observe({ type: 'declare', actor: null, game: { suit: Clubs, modifiers: 0, player: null } }, 0);
+new Automa({ player: 2, strategy: customStrategy });
+new Automa({ strategy: customStrategy }).reset(2);
+new Automa({}).reset(0);
+new Automa().reset(1);
+bot.next(game, 'ask-bid');
+bot.observe({ type: 'bid', actor: 1, bid: 24 });
+bot.observe({ type: 'declare', actor: null, game: { suit: Clubs, modifiers: 0, player: null } });
 bot.reset();
+bot.reset(2);
 defaultBot.reset();
 
 // @ts-expect-error State belongs to the strategy, not the adapter.
-new Automa(strategy, {});
+new Automa({ player: 0, strategy, state: {} });
+
+// @ts-expect-error Positional player and strategy arguments are no longer supported.
+new Automa(0, strategy);
+
+// @ts-expect-error The strategy must be passed in the options object.
+new Automa(strategy);
+
+// @ts-expect-error A configured seat must be a player index.
+new Automa({ player: 'forehand' });
+
+// @ts-expect-error Decisions cannot override the bot's player.
+bot.next(game, 'ask-bid', 2);
+
+// @ts-expect-error Observation delivery cannot override the bot's player.
+bot.observe({ type: 'bid', actor: 1, bid: 24 }, 2);
+
+// @ts-expect-error Seat reassignment requires a player index.
+bot.reset('forehand');

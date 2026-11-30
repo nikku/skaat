@@ -35,7 +35,7 @@ describe('Automa', function() {
         // given
         const game = new Game();
         const events = [ [], [], [] ];
-        const bots = events.map(observations => new Automa(new DeclarerStrategy(observations)));
+        const bots = events.map((observations, player) => new Automa({ player, strategy: new DeclarerStrategy(observations) }));
 
         // when
         const request = runController(game, bots);
@@ -57,7 +57,7 @@ describe('Automa', function() {
         // given
         const game = new Game();
         const events = [ [], [], [] ];
-        const bots = events.map(observations => new Automa(new FollowingStrategy(observations)));
+        const bots = events.map((observations, player) => new Automa({ player, strategy: new FollowingStrategy(observations) }));
 
         // when
         const request = runController(game, bots);
@@ -82,7 +82,7 @@ describe('Automa', function() {
         // given
         const game = new Game();
         const events = [ [], [], [] ];
-        const bots = events.map(observations => new Automa(new RecordingStrategy(observations)));
+        const bots = events.map((observations, player) => new Automa({ player, strategy: new RecordingStrategy(observations) }));
 
         // when
         const request = runController(game, bots);
@@ -93,6 +93,46 @@ describe('Automa', function() {
         expect(game.getResult()).not.to.exist;
         expect(game.state.player).to.equal(null);
       });
+    });
+
+
+    describe('reusing bots across deals', function() {
+
+      for (const { name, suit, expectedRequest } of [
+        { name: 'when all-pass deals are skipped', suit: null, expectedRequest: [ 'ask-declare', null ] },
+        { name: 'when all-pass deals become Schieberamsch', suit: Schieberamsch, expectedRequest: [ 'end', null ] }
+      ]) {
+
+        describe(name, function() {
+
+          it('should start fresh games with rotated seats and the same learning strategies', function() {
+
+            // given
+            const strategies = [ 0, 1, 2 ].map(() => new LearningStrategy([]));
+            const bots = strategies.map(strategy => new Automa({ strategy }));
+            const requests = [];
+            const seats = [ [], [], [] ];
+            const memories = [ [], [], [] ];
+
+            // when
+            for (let deal = 0; deal < 3; deal++) {
+              const seatedBots = bots.map((_, seat) => bots[(seat + deal) % bots.length]);
+              seatedBots.forEach((bot, seat) => bot.reset(seat));
+              requests.push(runController(new Game(), seatedBots, suit));
+              strategies.forEach((strategy, index) => {
+                seats[index].push(strategy.seat);
+                memories[index].push(strategy.bids.length);
+              });
+            }
+
+            // then
+            expect(requests).to.eql(Array(3).fill(expectedRequest));
+            expect(seats).to.eql([ [ 0, 2, 1 ], [ 1, 0, 2 ], [ 2, 1, 0 ] ]);
+            expect(memories).to.eql([ [ 3, 3, 3 ], [ 3, 3, 3 ], [ 3, 3, 3 ] ]);
+            strategies.forEach(strategy => expect(strategy.learnedBids).to.equal(9));
+          });
+        });
+      }
     });
 
 
@@ -112,7 +152,7 @@ describe('Automa', function() {
           // given
           const game = new Game();
           const events = [ [], [], [] ];
-          const bots = events.map(observations => new Automa(new RecordingStrategy(observations)));
+          const bots = events.map((observations, player) => new Automa({ player, strategy: new RecordingStrategy(observations) }));
 
           // when
           const request = runController(game, bots, suit);
@@ -141,7 +181,7 @@ describe('Automa', function() {
 
         // given
         const game = new Game();
-        const bots = [ new Automa(), new Automa(), new Automa() ];
+        const bots = [ 0, 1, 2 ].map(player => new Automa({ player }));
 
         // when
         const request = runController(game, bots);
@@ -168,7 +208,7 @@ function runController(game, bots, allPassGame = null) {
   while (action) {
     const { request, observations } = game.next(action, actor, ...args);
     for (const [ observation, player ] of observations) {
-      bots[player].observe(observation, player);
+      bots[player].observe(observation);
     }
     const [ step, player ] = request;
 
@@ -185,7 +225,7 @@ function runController(game, bots, allPassGame = null) {
       actor = null;
       args = [ { suit: allPassGame } ];
     } else {
-      [ action, ...args ] = bots[player].next(game, step, player);
+      [ action, ...args ] = bots[player].next(game, step);
       actor = player;
     }
   }
@@ -222,6 +262,32 @@ class RecordingStrategy extends DefaultStrategy {
   observeTrick(context, trick) {
     expect(trick).to.have.length(3);
     this.events.push('trick');
+  }
+}
+
+
+class LearningStrategy extends RecordingStrategy {
+
+  constructor(events) {
+    super(events);
+    this.bids = [];
+    this.learnedBids = 0;
+  }
+
+  chooseBid(context) {
+    this.seat = context.player;
+    return super.chooseBid(context);
+  }
+
+  observeBid(context, observation) {
+    this.bids.push(observation);
+    this.learnedBids++;
+    super.observeBid(context, observation);
+  }
+
+  reset() {
+    this.bids = [];
+    this.events = [];
   }
 }
 

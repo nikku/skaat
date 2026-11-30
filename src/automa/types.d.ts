@@ -138,6 +138,6 @@ export interface Strategy {
   /** Observe a completed trick, including the final trick. */
   observeTrick(context: ObserveTrickContext, trick: Trick): void;
 
-  /** Clear per-game state before reusing the strategy for another game. */
+  /** Clear per-game state before another deal; preserve learned state across games. */
   reset(): void;
 }
