@@ -10,6 +10,7 @@ import {
   Hand,
   Overt,
   Schneider,
+  Schwarz,
   Contra,
   Re,
   Bock,
@@ -366,6 +367,99 @@ describe('Results', function() {
           });
 
 
+          describe('Schwarz', function() {
+
+            it('should add both Schneider and Schwarz for taking all ten tricks', function() {
+
+              // given
+              const state = declarerState(suit, ALL_TRICK_CARDS);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Win,
+                player: 1,
+                points: [ [], [ [ 'points', 4 * value ] ], [] ]
+              });
+            });
+
+
+            it('should add both Schneider and Schwarz to a loss with no tricks', function() {
+
+              // given
+              const state = declarerState(suit, []);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Loss,
+                player: 1,
+                points: [ [], [ [ 'points', -8 * value ] ], [] ]
+              });
+            });
+
+
+            it('should not award Schwarz if an opponent took a zero-point trick', function() {
+
+              // given
+              const cards = ALL_TRICK_CARDS.filter(card => !ZERO_POINT_TRICK.includes(card));
+              const state = declarerState(suit, cards);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Win,
+                player: 1,
+                points: [ [], [ [ 'points', 3 * value ] ], [] ]
+              });
+            });
+
+
+            describe('when announced', function() {
+
+              it('should include both announcements and achieved levels for all ten tricks', function() {
+
+                // given
+                const state = declarerState(suit, ALL_TRICK_CARDS, Hand | Schneider | Schwarz);
+
+                // when
+                const result = calculateResults([ 0, 1, 2 ], state);
+
+                // then
+                expect(result).to.eql({
+                  outcome: Win,
+                  player: 1,
+                  points: [ [], [ [ 'points', 7 * value ] ], [] ]
+                });
+              });
+
+
+              it('should lose with 120 points if an opponent took a zero-point trick', function() {
+
+                // given
+                const cards = ALL_TRICK_CARDS.filter(card => !ZERO_POINT_TRICK.includes(card));
+                const state = declarerState(suit, cards, Hand | Schneider | Schwarz);
+
+                // when
+                const result = calculateResults([ 0, 1, 2 ], state);
+
+                // then
+                expect(result).to.eql({
+                  outcome: Loss,
+                  player: 1,
+                  points: [ [], [ [ 'points', -12 * value ] ], [] ]
+                });
+              });
+            });
+          });
+
+
         });
       }
 
@@ -422,6 +516,8 @@ const THIRTY_POINTS = [ '♣A', '♣10', '♣K', '♣Q', '♣J', '♣7' ];
 
 /** @type {Card[]} */
 const THIRTY_ONE_POINTS = [ '♣A', '♠A', '♣K', '♣Q', '♣J', '♣7' ];
+
+const ALL_TRICK_CARDS = AllCards.filter(card => !DEFAULT_SKAT.includes(card));
 
 
 /**
