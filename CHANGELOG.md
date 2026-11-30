@@ -16,6 +16,7 @@ ___Note:__ Yet to be released changes appear here._
 * `FIX`: include skat points in suit and Grand results
 * `FIX`: score Schneider at the 90-point and 30-point boundaries
 * `FIX`: determine Schwarz from tricks rather than card points
+* `FIX`: settle remaining cards and tricks after an opponent surrenders
 * `FIX`: correct Ramsch skat assignment, tied losses, Jungfrau and Durchmarsch
 * `FIX`: reject invalid or duplicate skat discards without changing state
 * `FIX`: prevent bots from discarding the same card twice when putting the skat

@@ -1233,6 +1233,53 @@ describe('Game', function() {
     }
 
 
+    describe('unfinished Grand', function() {
+
+      it('should settle all remaining tricks when an opponent surrenders before play', function() {
+
+        // given
+        const game = wonAuction();
+        game.next('pass-skat', 0);
+        game.next('declare', 0, { suit: Grand });
+        const { jacks } = game.state.game;
+
+        // when
+        const { request } = game.next('give-up', 1);
+
+        // then
+        expect(request).to.eql([ 'end', null ]);
+        expect(game.getResult()).to.eql({
+          player: 0,
+          outcome: 'win',
+          reason: [ 1, 'give-up' ],
+          points: [ [ [ 'points', 24 * (jacks + 4) ] ], [], [] ]
+        });
+      });
+
+
+      it('should settle the unfinished trick without rewriting played history', function() {
+
+        // given
+        const game = wonAuction();
+        game.next('pass-skat', 0);
+        game.next('declare', 0, { suit: Grand });
+        game.next('play-card', 1, validCard(game, 1));
+        const { jacks } = game.state.game;
+        const hands = game.state.hands.map(hand => hand.slice());
+        const trick = game.state.currentTrick.slice();
+
+        // when
+        game.next('give-up', 2);
+
+        // then
+        expect(game.getResult().points).to.eql([ [ [ 'points', 24 * (jacks + 4) ] ], [], [] ]);
+        expect(game.state.hands).to.eql(hands);
+        expect(game.state.currentTrick).to.eql(trick);
+        expect(game.state.tricks).to.eql([]);
+      });
+    });
+
+
     describe('Ramsch', function() {
 
       it('should reject surrender without changing state', function() {

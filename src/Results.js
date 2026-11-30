@@ -186,12 +186,19 @@ function calculateSuitResults(players, state) {
     [ Grand ]: 24
   };
 
-  // TODO: add remaining cards to player, if enemy gave up
   const playerTricks = tricksByPlayer[player];
-  const tricksValue = sumTricks(playerTricks) + state.skat.reduce(sumCards, 0);
+  const opponentGaveUp = result.reason?.[1] === 'give-up' && result.reason[0] !== player;
+  const remainingCards = opponentGaveUp ? [
+    ...(state.hands || []).flat(),
+    ...(state.currentTrick || []).map(play => play[1])
+  ] : [];
+  const trickCount = playerTricks.length + remainingCards.length / 3;
+  const tricksValue = sumTricks(playerTricks) +
+    remainingCards.reduce(sumCards, 0) +
+    state.skat.reduce(sumCards, 0);
 
   const outcome = result.outcome || (
-    modifiers & Schwarz && playerTricks.length !== 10 ? Loss : (
+    modifiers & Schwarz && trickCount !== 10 ? Loss : (
       modifiers & Schneider && tricksValue < 90 ? Loss : (
         tricksValue <= 60 ? Loss : Win
       )
@@ -206,7 +213,7 @@ function calculateSuitResults(players, state) {
     (modifiers & Overt ? 1 : 0) +
     (modifiers & Schneider ? 1 : 0) +
     (modifiers & Schwarz ? 1 : 0) +
-    (playerTricks.length === 0 || playerTricks.length === 10 ? 1 : 0) +
+    (trickCount === 0 || trickCount === 10 ? 1 : 0) +
     (tricksValue <= 30 || tricksValue >= 90 ? 1 : 0)
   );
 

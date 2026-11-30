@@ -904,6 +904,100 @@ describe('Results', function() {
 
         describe(name, function() {
 
+          describe('when an opponent surrenders before play is complete', function() {
+
+            it('should award all remaining tricks before the first card is played', function() {
+
+              // given
+              const state = unfinishedDeclarerState(suit, ALL_TRICK_CARDS);
+              state.result = { outcome: Win, reason: [ 0, 'give-up' ] };
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result.points).to.eql([ [], [ [ 'points', 4 * value ] ], [] ]);
+              expect(result).to.include({ player: 1, outcome: Win });
+              expect(result.reason).to.eql([ 0, 'give-up' ]);
+            });
+
+
+            it('should include cards already played to the unfinished trick', function() {
+
+              // given
+              const state = unfinishedDeclarerState(suit, ALL_TRICK_CARDS);
+              state.currentTrick = [ [ 0, state.hands[0].shift() ], [ 1, state.hands[1].shift() ] ];
+              state.result = { outcome: Win, reason: [ 2, 'give-up' ] };
+              const before = JSON.parse(JSON.stringify(state));
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result.points).to.eql([ [], [ [ 'points', 4 * value ] ], [] ]);
+              expect(result.reason).to.eql([ 2, 'give-up' ]);
+              expect(state).to.eql(before);
+            });
+
+
+            it('should combine completed declarer tricks with the remaining cards', function() {
+
+              // given
+              const state = unfinishedDeclarerState(suit, ALL_TRICK_CARDS, 1);
+              state.result = { outcome: Win, reason: [ 0, 'give-up' ] };
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result.points).to.eql([ [], [ [ 'points', 4 * value ] ], [] ]);
+            });
+
+
+            it('should award Schneider when settlement brings the declarer to 90 points', function() {
+
+              // given
+              const state = unfinishedDeclarerState(suit, NINETY_POINTS);
+              state.result = { outcome: Win, reason: [ 0, 'give-up' ] };
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result.points).to.eql([ [], [ [ 'points', 3 * value ] ], [] ]);
+            });
+
+
+            it('should not award Schneider when settlement leaves the declarer at 89 points', function() {
+
+              // given
+              const state = unfinishedDeclarerState(suit, EIGHTY_NINE_POINTS);
+              state.result = { outcome: Win, reason: [ 0, 'give-up' ] };
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result.points).to.eql([ [], [ [ 'points', 2 * value ] ], [] ]);
+            });
+
+
+            it('should not award Schwarz if an opponent already took a zero-point trick', function() {
+
+              // given
+              const cards = ALL_TRICK_CARDS.filter(card => !ZERO_POINT_TRICK.includes(card));
+              const state = unfinishedDeclarerState(suit, cards);
+              state.result = { outcome: Win, reason: [ 0, 'give-up' ] };
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result.points).to.eql([ [], [ [ 'points', 3 * value ] ], [] ]);
+            });
+          });
+
+
           it('should honor a declarer surrender despite having enough points to win', function() {
 
             // given
@@ -1023,6 +1117,27 @@ function declarerState(suit, cards, modifiers = NoModifiers, skat = DEFAULT_SKAT
 
     return tricks;
   }
+}
+
+
+/**
+ * Return declarer tricks to the hands to model an unfinished deal.
+ *
+ * @param {import('../src/types').Suit} suit
+ * @param {Card[]} cards
+ * @param {number} completedTricks
+ * @return {Partial<import('../src/types').State>}
+ */
+function unfinishedDeclarerState(suit, cards, completedTricks = 0) {
+  const state = declarerState(suit, cards);
+  const remaining = state.tricksByPlayer[1].splice(completedTricks);
+  state.hands = [ [], [], [] ];
+  for (const [ player, card ] of remaining.flat()) {
+    state.hands[player].push(card);
+  }
+  state.currentTrick = [];
+  state.tricks = state.tricksByPlayer.flat();
+  return state;
 }
 
 
