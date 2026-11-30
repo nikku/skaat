@@ -4,6 +4,9 @@ import {
   Game,
   Grand,
   Clubs,
+  Spades,
+  Hearts,
+  Diamonds,
   Ramsch,
   Schieberamsch,
   Hand,
@@ -397,20 +400,6 @@ describe('Game', function() {
       });
 
 
-      it('should reject surrender', function() {
-
-        // given
-        const game = allPassedGame();
-        game.next('declare', null, { suit: Ramsch });
-        const before = game.state;
-
-        // when
-        const surrender = () => game.next('give-up', 1);
-
-        // then
-        expect(surrender).to.throw('cannot give up');
-        expect(game.state).to.equal(before);
-      });
     });
 
 
@@ -447,25 +436,6 @@ describe('Game', function() {
           expect(declare).to.throw('all-pass auction');
           expect(game.state).to.equal(before);
         });
-      });
-
-
-      it('should reject surrender after the exchange', function() {
-
-        // given
-        const game = allPassedGame();
-        game.next('declare', null, { suit: Schieberamsch });
-        game.next('pass-skat', 1);
-        game.next('pass-skat', 2);
-        game.next('pass-skat', 0);
-        const before = game.state;
-
-        // when
-        const surrender = () => game.next('give-up', 1);
-
-        // then
-        expect(surrender).to.throw('cannot give up');
-        expect(game.state).to.equal(before);
       });
 
 
@@ -1131,6 +1101,103 @@ describe('Game', function() {
       });
     });
 
+  });
+
+
+  describe('surrender', function() {
+
+    for (const { name, suit } of [
+      { name: 'Null', suit: Null },
+      { name: 'Grand', suit: Grand },
+      { name: 'Clubs', suit: Clubs },
+      { name: 'Spades', suit: Spades },
+      { name: 'Hearts', suit: Hearts },
+      { name: 'Diamonds', suit: Diamonds }
+    ]) {
+
+      describe(name, function() {
+
+        let game;
+
+        beforeEach(function() {
+          game = wonAuction();
+          game.next('pass-skat', 0);
+          game.next('declare', 0, { suit });
+        });
+
+
+        it('should finish with a loss when the declarer surrenders', function() {
+
+          // given
+          game.next('play-card', 1, validCard(game, 1));
+          game.next('play-card', 2, validCard(game, 2));
+
+          // when
+          const { request } = game.next('give-up', 0);
+
+          // then
+          expect(request).to.eql([ 'end', null ]);
+          expect(game.getResult()).to.include({ player: 0, outcome: 'loss' });
+          expect(game.getResult().reason).to.eql([ 0, 'give-up' ]);
+        });
+
+
+        it('should finish with a win when an opponent surrenders', function() {
+
+          // given
+          const opponent = 1;
+
+          // when
+          const { request } = game.next('give-up', opponent);
+
+          // then
+          expect(request).to.eql([ 'end', null ]);
+          expect(game.getResult()).to.include({ player: 0, outcome: 'win' });
+          expect(game.getResult().reason).to.eql([ opponent, 'give-up' ]);
+        });
+      });
+    }
+
+
+    describe('Ramsch', function() {
+
+      it('should reject surrender without changing state', function() {
+
+        // given
+        const game = allPassedGame();
+        game.next('declare', null, { suit: Ramsch });
+        const before = game.state;
+
+        // when
+        const surrender = () => game.next('give-up', 1);
+
+        // then
+        expect(surrender).to.throw('cannot give up');
+        expect(game.state).to.equal(before);
+      });
+    });
+
+
+    describe('Schieberamsch', function() {
+
+      it('should reject surrender after the exchange without changing state', function() {
+
+        // given
+        const game = allPassedGame();
+        game.next('declare', null, { suit: Schieberamsch });
+        game.next('pass-skat', 1);
+        game.next('pass-skat', 2);
+        game.next('pass-skat', 0);
+        const before = game.state;
+
+        // when
+        const surrender = () => game.next('give-up', 1);
+
+        // then
+        expect(surrender).to.throw('cannot give up');
+        expect(game.state).to.equal(before);
+      });
+    });
   });
 
 

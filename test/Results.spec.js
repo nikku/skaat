@@ -157,45 +157,6 @@ describe('Results', function() {
         });
 
 
-        describe('surrender', function() {
-
-          it('should preserve a declarer surrender as a loss', function() {
-
-            // given
-            const state = declarerState(Null, []);
-            state.result = { outcome: Loss, reason: [ 1, 'give-up' ] };
-
-            // when
-            const result = calculateResults([ 0, 1, 2 ], state);
-
-            // then
-            expect(result).to.eql({
-              outcome: Loss,
-              player: 1,
-              points: [ [], [ [ 'points', -46 ] ], [] ],
-              reason: [ 1, 'give-up' ]
-            });
-          });
-
-
-          it('should preserve an opponent surrender as a win', function() {
-
-            // given
-            const state = declarerState(Null, []);
-            state.result = { outcome: Win, reason: [ 0, 'give-up' ] };
-
-            // when
-            const result = calculateResults([ 0, 1, 2 ], state);
-
-            // then
-            expect(result).to.eql({
-              outcome: Win,
-              player: 1,
-              points: [ [], [ [ 'points', 23 ] ], [] ],
-              reason: [ 0, 'give-up' ]
-            });
-          });
-        });
       });
 
 
@@ -896,15 +857,91 @@ describe('Results', function() {
     });
 
 
-    describe('should handle give up', function() {
+    describe('surrender', function() {
 
-      describe('Grand', function() {
+      describe('Null', function() {
 
-        it('should score surrender by the declarer');
+        it('should preserve a declarer surrender as a loss', function() {
+
+          // given
+          const state = declarerState(Null, []);
+          state.result = { outcome: Loss, reason: [ 1, 'give-up' ] };
+
+          // when
+          const result = calculateResults([ 0, 1, 2 ], state);
+
+          // then
+          expect(result).to.eql({
+            outcome: Loss,
+            player: 1,
+            points: [ [], [ [ 'points', -46 ] ], [] ],
+            reason: [ 1, 'give-up' ]
+          });
+        });
 
 
-        it('should score surrender by an opponent');
+        it('should preserve an opponent surrender as a win', function() {
+
+          // given
+          const state = declarerState(Null, []);
+          state.result = { outcome: Win, reason: [ 0, 'give-up' ] };
+
+          // when
+          const result = calculateResults([ 0, 1, 2 ], state);
+
+          // then
+          expect(result).to.eql({
+            outcome: Win,
+            player: 1,
+            points: [ [], [ [ 'points', 23 ] ], [] ],
+            reason: [ 0, 'give-up' ]
+          });
+        });
       });
+
+
+      for (const { name, suit, value } of DECLARER_GAMES) {
+
+        describe(name, function() {
+
+          it('should honor a declarer surrender despite having enough points to win', function() {
+
+            // given
+            const state = declarerState(suit, SIXTY_ONE_POINTS);
+            state.result = { outcome: Loss, reason: [ 1, 'give-up' ] };
+
+            // when
+            const result = calculateResults([ 0, 1, 2 ], state);
+
+            // then
+            expect(result).to.eql({
+              outcome: Loss,
+              player: 1,
+              points: [ [], [ [ 'points', -4 * value ] ], [] ],
+              reason: [ 1, 'give-up' ]
+            });
+          });
+
+
+          it('should honor an opponent surrender despite having too few points to win', function() {
+
+            // given
+            const state = declarerState(suit, SIXTY_POINTS);
+            state.result = { outcome: Win, reason: [ 0, 'give-up' ] };
+
+            // when
+            const result = calculateResults([ 0, 1, 2 ], state);
+
+            // then
+            expect(result).to.eql({
+              outcome: Win,
+              player: 1,
+              points: [ [], [ [ 'points', 2 * value ] ], [] ],
+              reason: [ 0, 'give-up' ]
+            });
+          });
+        });
+      }
     });
 
   });
