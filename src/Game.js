@@ -15,7 +15,7 @@ import {
 import {
   isValidTrickCard,
   getTrickWinner,
-  getJacksModifier,
+  getMatadorsModifier,
   dealCards
 } from './Util.js';
 
@@ -396,8 +396,8 @@ export default function Game(options, init) {
           declarationModifiers = declarationModifiers | Schneider;
         }
 
-        const jacksModifier = suit !== Null ? {
-          jacks: getJacksModifier([ ...hands[player], ...skat ])
+        const matadorsModifier = suit !== Null ? {
+          matadors: getMatadorsModifier([ ...hands[player], ...skat ], suit)
         } : {};
 
         const modifiers = declarationModifiers | gameModifiers;
@@ -406,7 +406,7 @@ export default function Game(options, init) {
           ...state,
           game: {
             ...game,
-            ...jacksModifier,
+            ...matadorsModifier,
             modifiers,
             suit
           }
