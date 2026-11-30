@@ -171,7 +171,7 @@ function calculateSuitResults(players, state) {
   };
 
   // TODO: add remaining cards to player, if enemy gave up
-  const tricksValue = sumTricks(tricksByPlayer[player]);
+  const tricksValue = sumTricks(tricksByPlayer[player]) + state.skat.reduce(sumCards, 0);
 
   const outcome = result.outcome || (
     modifiers & Schwarz && tricksValue < 120 ? Loss : (
