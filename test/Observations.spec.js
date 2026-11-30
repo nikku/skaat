@@ -1,5 +1,17 @@
 import { expect } from './chai.js';
-import { Game, Clubs, Grand, Null, Hand, Ramsch, Schieberamsch, isValidTrickCard } from '../src/index.js';
+import {
+  Game,
+  Clubs,
+  Spades,
+  Hearts,
+  Diamonds,
+  Grand,
+  Null,
+  Hand,
+  Ramsch,
+  Schieberamsch,
+  isValidTrickCard
+} from '../src/index.js';
 
 
 describe('Observations', function() {
@@ -334,21 +346,61 @@ describe('Observations', function() {
 
   describe('surrender', function() {
 
-    it('should report surrender before the result', function() {
+    for (const { name, suit } of [
+      { name: 'Null', suit: Null },
+      { name: 'Grand', suit: Grand },
+      { name: 'Clubs', suit: Clubs },
+      { name: 'Spades', suit: Spades },
+      { name: 'Hearts', suit: Hearts },
+      { name: 'Diamonds', suit: Diamonds }
+    ]) {
 
-      // given
-      const game = declaredGame();
+      describe(name, function() {
 
-      // when
-      const transition = game.next('give-up', 1);
+        it('should report an opponent surrender before the result', function() {
 
-      // then
-      expect(transition.request).to.eql([ 'end', null ]);
-      expect(forPlayer(transition, 0)).to.eql([
-        { type: 'give-up', actor: 1 },
-        { type: 'end', result: game.getResult() }
-      ]);
-    });
+          // given
+          const game = wonAuction();
+          game.next('pass-skat', 0);
+          game.next('declare', 0, { suit });
+
+          // when
+          const transition = game.next('give-up', 1);
+
+          // then
+          expect(transition.request).to.eql([ 'end', null ]);
+          for (const player of [ 0, 1, 2 ]) {
+            expect(forPlayer(transition, player)).to.eql([
+              { type: 'give-up', actor: 1 },
+              { type: 'end', result: game.getResult() }
+            ]);
+          }
+        });
+
+
+        it('should report a declarer surrender before the result', function() {
+
+          // given
+          const game = wonAuction();
+          game.next('pass-skat', 0);
+          game.next('declare', 0, { suit });
+          game.next('play-card', 1, validCard(game, 1));
+          game.next('play-card', 2, validCard(game, 2));
+
+          // when
+          const transition = game.next('give-up', 0);
+
+          // then
+          expect(transition.request).to.eql([ 'end', null ]);
+          for (const player of [ 0, 1, 2 ]) {
+            expect(forPlayer(transition, player)).to.eql([
+              { type: 'give-up', actor: 0 },
+              { type: 'end', result: game.getResult() }
+            ]);
+          }
+        });
+      });
+    }
   });
 
 
