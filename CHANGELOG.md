@@ -11,6 +11,7 @@ ___Note:__ Yet to be released changes appear here._
 * `FIX`: apply Contra, Re and Bock multipliers without counting partial modifier masks
 * `FIX`: preserve Null surrender outcomes
 * `FIX`: include skat points in suit and Grand results
+* `FIX`: score Schneider at the 90-point and 30-point boundaries
 * `FIX`: prevent bots from discarding the same card twice when putting the skat
 * `FIX`: include the expected actor in invalid-turn errors
 * `FIX`: include nested type declarations in the distribution
