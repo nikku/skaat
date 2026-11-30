@@ -109,6 +109,45 @@ describe('Results', function() {
         });
 
 
+        describe('surrender', function() {
+
+          it('should preserve a declarer surrender as a loss', function() {
+
+            // given
+            const state = declarerState(Null, []);
+            state.result = { outcome: Loss, reason: [ 1, 'give-up' ] };
+
+            // when
+            const result = calculateResults([ 0, 1, 2 ], state);
+
+            // then
+            expect(result).to.eql({
+              outcome: Loss,
+              player: 1,
+              points: [ [], [ [ 'points', -46 ] ], [] ],
+              reason: [ 1, 'give-up' ]
+            });
+          });
+
+
+          it('should preserve an opponent surrender as a win', function() {
+
+            // given
+            const state = declarerState(Null, []);
+            state.result = { outcome: Win, reason: [ 0, 'give-up' ] };
+
+            // when
+            const result = calculateResults([ 0, 1, 2 ], state);
+
+            // then
+            expect(result).to.eql({
+              outcome: Win,
+              player: 1,
+              points: [ [], [ [ 'points', 23 ] ], [] ],
+              reason: [ 0, 'give-up' ]
+            });
+          });
+        });
       });
 
 
