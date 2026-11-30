@@ -10,19 +10,27 @@
 import DefaultStrategy from './DefaultStrategy.js';
 
 /**
+ * Create a reusable bot, optionally with an initial seat and strategy.
+ *
  * @constructor
  *
- * @param { Strategy } [strategy]
+ * @param { Object } [options]
+ * @param { Player } [options.player]
+ * @param { Strategy } [options.strategy]
  */
-export default function Automa(strategy = DefaultStrategy.instance()) {
+export default function Automa(options = {}) {
+
+  let { player } = options;
+
+  /** @type {Strategy} */
+  const strategy = options.strategy ?? DefaultStrategy.instance();
 
   /**
    * @param { Game } game
    * @param { GameStep } step
-   * @param { Player } player
    * @return { [ GameStep, ...unknown[] ] } next step
    */
-  this.next = (game, step, player) => {
+  this.next = (game, step) => {
 
     switch (step) {
     case 'ask-pick-skat': {
@@ -101,9 +109,8 @@ export default function Automa(strategy = DefaultStrategy.instance()) {
    * Deliver a core observation addressed to this player.
    *
    * @param {import('../types').Observation} observation
-   * @param {Player} player Observing player.
    */
-  this.observe = function(observation, player) {
+  this.observe = function(observation) {
     switch (observation.type) {
     case 'bid':
     case 'ack':
@@ -141,7 +148,14 @@ export default function Automa(strategy = DefaultStrategy.instance()) {
     }
   };
 
-  this.reset = function() {
+  /**
+   * Prepare for another deal, optionally at a different seat.
+   * Keep the strategy instance and its learned state.
+   *
+   * @param {Player} [nextPlayer] Seat for the next deal; defaults to the current seat.
+   */
+  this.reset = function(nextPlayer = player) {
+    player = nextPlayer;
     strategy.reset();
   };
 

@@ -46,7 +46,7 @@ describe('strategy adapter', function() {
           }
         }
         const game = new Game();
-        const bots = [ 0, 1, 2 ].map(() => new Automa(new Strategy()));
+        const bots = [ 0, 1, 2 ].map(player => new Automa({ player, strategy: new Strategy() }));
 
         // when
         game.next('start');
@@ -57,7 +57,7 @@ describe('strategy adapter', function() {
 
         while (next[0] !== 'ask-card') {
           const [ step, player ] = next;
-          const [ action, ...args ] = bots[player].next(game, step, player);
+          const [ action, ...args ] = bots[player].next(game, step);
           const incoming = game.state.skat.slice();
           next = act(game, bots, action, player, ...args);
 
@@ -132,10 +132,167 @@ describe('strategy adapter', function() {
   function act(game, bots, action, player, ...args) {
     const { request, observations } = game.next(action, player, ...args);
     for (const [ observation, recipient ] of observations) {
-      bots[recipient].observe(observation, recipient);
+      bots[recipient].observe(observation);
     }
     return request;
   }
+
+
+  describe('configuration', function() {
+
+    for (const { name, createBot } of [
+      { name: 'without options', createBot: () => new Automa() },
+      { name: 'with empty options', createBot: () => new Automa({}) }
+    ]) {
+
+      describe(name, function() {
+
+        it('should use the default strategy after assigning a seat', function() {
+
+          // given
+          const bot = createBot();
+          const game = new Game();
+          game.next('start');
+
+          // when
+          bot.reset(2);
+          const [ action, ...args ] = bot.next(game, 'ask-bid');
+
+          // then
+          expect([ 'pass', 'bid' ]).to.include(action);
+          expect(() => game.next(action, 2, ...args)).not.to.throw();
+        });
+      });
+    }
+
+
+    describe('with only a strategy', function() {
+
+      it('should use the strategy with the seat assigned before the deal', function() {
+
+        // given
+        const strategy = createStrategy();
+        const decisions = [];
+        const observations = [];
+        strategy.chooseBid = (context, hand) => {
+          decisions.push({ context, hand });
+          return [ 'pass' ];
+        };
+        strategy.observeBid = context => observations.push(context);
+        const bot = new Automa({ strategy });
+        const game = new Game();
+        game.next('start');
+
+        // when
+        bot.reset(2);
+        bot.observe({ type: 'pass', actor: 1, bid: null });
+        const decision = bot.next(game, 'ask-bid');
+
+        // then
+        expect(decision).to.eql([ 'pass' ]);
+        expect(observations).to.eql([ { player: 2 } ]);
+        expect(decisions[0].context).to.eql({ player: 2, phase: 'bid', bid: null });
+        expect(decisions[0].hand).to.equal(game.state.hands[2]);
+      });
+    });
+  });
+
+
+  describe('player identity', function() {
+
+    for (const player of [ 0, 1, 2 ]) {
+
+      describe(`player ${player}`, function() {
+
+        let game, bot, decisions, observations;
+
+        beforeEach(function() {
+          game = createGame();
+          game.state.hands = [ [ '♣7' ], [ '♠8' ], [ '♥9' ] ];
+          decisions = [];
+          observations = [];
+          const strategy = createStrategy();
+          strategy.chooseBid = (context, hand) => {
+            decisions.push({ context, hand });
+            return [ 'pass' ];
+          };
+          strategy.observeBid = (context, observation) => {
+            observations.push({ context, observation });
+          };
+          bot = new Automa({ player, strategy });
+        });
+
+
+        it('should use its bound player and hand for decisions', function() {
+
+          // given
+          const hand = game.state.hands[player];
+
+          // when
+          const decision = bot.next(game, 'ask-bid');
+
+          // then
+          expect(decision).to.eql([ 'pass' ]);
+          expect(decisions).to.eql([ {
+            context: { player, phase: 'bid', bid: 18 }, hand
+          } ]);
+          expect(decisions[0].hand).to.equal(hand);
+        });
+
+
+        it('should distinguish the observing player from the actor', function() {
+
+          // given
+          const actor = (player + 1) % 3;
+
+          // when
+          bot.observe({ type: 'bid', actor, bid: 24 });
+
+          // then
+          expect(observations).to.eql([ {
+            context: { player },
+            observation: { player: actor, action: 'bid', bid: 24 }
+          } ]);
+        });
+
+
+        it('should retain its player for observations and decisions after reset', function() {
+
+          // given
+          bot.next(game, 'ask-bid');
+          bot.observe({ type: 'bid', actor: player, bid: 24 });
+
+          // when
+          bot.reset();
+          bot.observe({ type: 'pass', actor: (player + 1) % 3, bid: 24 });
+          bot.next(game, 'ask-bid');
+
+          // then
+          expect(observations.map(({ context }) => context.player)).to.eql([ player, player ]);
+          expect(decisions.map(({ context }) => context.player)).to.eql([ player, player ]);
+          expect(decisions[1].hand).to.equal(game.state.hands[player]);
+        });
+
+
+        it('should use the next seat for observations and decisions after reassignment', function() {
+
+          // given
+          const nextPlayer = (player + 1) % 3;
+          bot.next(game, 'ask-bid');
+
+          // when
+          bot.reset(nextPlayer);
+          bot.observe({ type: 'bid', actor: player, bid: 24 });
+          bot.next(game, 'ask-bid');
+
+          // then
+          expect(decisions.map(({ context }) => context.player)).to.eql([ player, nextPlayer ]);
+          expect(decisions[1].hand).to.equal(game.state.hands[nextPlayer]);
+          expect(observations[0].context).to.eql({ player: nextPlayer });
+        });
+      });
+    }
+  });
 
 
   describe('bidding decisions', function() {
@@ -154,10 +311,10 @@ describe('strategy adapter', function() {
           expect(hand).to.equal(game.state.hands[2]);
           return [ 'pass' ];
         };
-        const bot = new Automa(strategy);
+        const bot = new Automa({ player: 2, strategy });
 
         // when
-        const decision = bot.next(game, 'ask-bid', 2);
+        const decision = bot.next(game, 'ask-bid');
 
         // then
         expect(decision).to.eql([ 'pass' ]);
@@ -180,7 +337,7 @@ describe('strategy adapter', function() {
       };
 
       // when
-      const decision = new Automa(strategy).next(game, 'ask-bid', 0);
+      const decision = new Automa({ player: 0, strategy }).next(game, 'ask-bid');
 
       // then
       expect(decision).to.eql([ 'bid', 48 ]);
@@ -199,10 +356,10 @@ describe('strategy adapter', function() {
 
         return [ 'ack' ];
       };
-      const bot = new Automa(strategy);
+      const bot = new Automa({ player: 0, strategy });
 
       // when
-      const acknowledgement = bot.next(game, 'ask-ack', 0);
+      const acknowledgement = bot.next(game, 'ask-ack');
 
       // then
       expect(acknowledgement).to.eql([ 'ack' ]);
@@ -212,11 +369,11 @@ describe('strategy adapter', function() {
     it('should allow a bidder to pass without hand evaluation', function() {
 
       // given
-      const bot = new Automa(createStrategy());
+      const bot = new Automa({ player: 0, strategy: createStrategy() });
       const game = createGame();
 
       // when
-      const bid = bot.next(game, 'ask-bid', 0);
+      const bid = bot.next(game, 'ask-bid');
 
       // then
       expect(bid).to.eql([ 'pass' ]);
@@ -226,11 +383,11 @@ describe('strategy adapter', function() {
     it('should allow a listener to pass without hand evaluation', function() {
 
       // given
-      const bot = new Automa(createStrategy());
+      const bot = new Automa({ player: 0, strategy: createStrategy() });
       const game = createGame();
 
       // when
-      const decision = bot.next(game, 'ask-ack', 0);
+      const decision = bot.next(game, 'ask-ack');
 
       // then
       expect(decision).to.eql([ 'pass' ]);
@@ -251,7 +408,7 @@ describe('strategy adapter', function() {
           contexts.push(context);
           return [ 'pass-skat' ];
         };
-        const bot = new Automa(strategy);
+        const bot = new Automa({ player: 0, strategy });
         const game = new Game();
         game.next('start');
         game.next('pass', 2);
@@ -259,7 +416,7 @@ describe('strategy adapter', function() {
         game.next('pass', 1);
 
         // when
-        const decision = bot.next(game, 'ask-pick-skat', 0);
+        const decision = bot.next(game, 'ask-pick-skat');
 
         // then
         expect(decision).to.eql([ 'pass-skat' ]);
@@ -281,7 +438,7 @@ describe('strategy adapter', function() {
           contexts.push(context);
           return [ 'pass-skat' ];
         };
-        const bot = new Automa(strategy);
+        const bot = new Automa({ player: 1, strategy });
         const game = new Game();
         game.next('start');
         game.next('pass', 2);
@@ -290,7 +447,7 @@ describe('strategy adapter', function() {
         game.next('declare', null, { suit: Schieberamsch });
 
         // when
-        const decision = bot.next(game, 'ask-pick-skat', 1);
+        const decision = bot.next(game, 'ask-pick-skat');
 
         // then
         expect(decision).to.eql([ 'pass-skat' ]);
@@ -308,7 +465,7 @@ describe('strategy adapter', function() {
       const strategy = new DefaultStrategy();
 
       strategy.evaluateHand = () => ({ suit: Clubs, modifiers: NoModifiers, value: 24 });
-      const bot = new Automa(strategy);
+      const bot = new Automa({ player: 0, strategy });
 
       game.next('start');
       game.next('pass', 2);
@@ -316,12 +473,12 @@ describe('strategy adapter', function() {
       game.next('pass', 1);
 
       // when
-      const [ pickup ] = bot.next(game, 'ask-pick-skat', 0);
+      const [ pickup ] = bot.next(game, 'ask-pick-skat');
 
       // then
       expect(pickup).to.equal('pick-skat');
       expect(() => game.next(pickup, 1)).to.throw('unexpected actor');
-      expect(bot.next(game, 'ask-pick-skat', 0)).to.eql([ 'pick-skat' ]);
+      expect(bot.next(game, 'ask-pick-skat')).to.eql([ 'pick-skat' ]);
     });
 
 
@@ -348,11 +505,11 @@ describe('strategy adapter', function() {
           expect(hand).to.equal(game.state.hands[0]);
           return [ hand[0], hand[1] ];
         };
-        const bot = new Automa(strategy);
+        const bot = new Automa({ player: 0, strategy });
         const cards = game.state.hands[0].slice(0, 2);
 
         // when
-        const decision = bot.next(game, 'ask-skat', 0);
+        const decision = bot.next(game, 'ask-skat');
 
         // then
         expect(decision).to.eql([ 'put-skat', cards ]);
@@ -384,11 +541,11 @@ describe('strategy adapter', function() {
           const cards = hand.filter(card => !card.endsWith('J'));
           return [ cards[0], cards[1] ];
         };
-        const bot = new Automa(strategy);
+        const bot = new Automa({ player: 1, strategy });
         const cards = game.state.hands[1].filter(card => !card.endsWith('J')).slice(0, 2);
 
         // when
-        const decision = bot.next(game, 'ask-skat', 1);
+        const decision = bot.next(game, 'ask-skat');
 
         // then
         expect(decision).to.eql([ 'put-skat', cards ]);
@@ -408,7 +565,7 @@ describe('strategy adapter', function() {
       // given
       const strategy = createStrategy();
       strategy.chooseDeclaration = () => [ 'declare', { suit: Null, modifiers: Overt } ];
-      const bot = new Automa(strategy);
+      const bot = new Automa({ player: 0, strategy });
       const game = new Game();
       game.next('start');
       game.next('pass', 2);
@@ -417,7 +574,7 @@ describe('strategy adapter', function() {
       game.next('pass-skat', 0);
 
       // when
-      const declaration = bot.next(game, 'ask-declare', 0);
+      const declaration = bot.next(game, 'ask-declare');
 
       // then
       expect(declaration).to.eql([ 'declare', { suit: Null, modifiers: Overt } ]);
@@ -436,20 +593,20 @@ describe('strategy adapter', function() {
 
         return [ 'declare', { suit: Clubs, modifiers: NoModifiers } ];
       };
-      const bot = new Automa(strategy);
+      const bot = new Automa({ player: 0, strategy });
 
       game.next('start');
       game.next('pass', 2);
       game.next('bid', 0, 48);
       game.next('pass', 1);
 
-      const [ pickup ] = bot.next(game, 'ask-pick-skat', 0);
+      const [ pickup ] = bot.next(game, 'ask-pick-skat');
       game.next(pickup, 0);
-      const [ discard, cards ] = bot.next(game, 'ask-skat', 0);
+      const [ discard, cards ] = bot.next(game, 'ask-skat');
       game.next(discard, 0, cards);
 
       // when
-      const [ declare, declaration ] = bot.next(game, 'ask-declare', 0);
+      const [ declare, declaration ] = bot.next(game, 'ask-declare');
       const { request } = game.next(declare, 0, declaration);
 
       // then
@@ -465,7 +622,7 @@ describe('strategy adapter', function() {
       // given
       const game = new Game();
       const strategy = createStrategy();
-      const bot = new Automa(strategy);
+      const bot = new Automa({ player: 0, strategy });
 
       game.next('start');
       game.next('pass', 2);
@@ -476,7 +633,7 @@ describe('strategy adapter', function() {
       strategy.chooseDeclaration = () => [ 'declare', { suit: Clubs, modifiers: Hand } ];
 
       // when
-      const [ action, declaration ] = bot.next(game, 'ask-declare', 0);
+      const [ action, declaration ] = bot.next(game, 'ask-declare');
 
       // then
       expect(() => game.next(action, 0, declaration)).to.throw('cannot declare Hand');
@@ -495,7 +652,7 @@ describe('strategy adapter', function() {
           contexts.push(context);
           return [ 'declare', { suit: Clubs, modifiers: NoModifiers } ];
         };
-        bot = new Automa(strategy);
+        bot = new Automa({ player: 1, strategy });
         game = new Game();
         game.next('start');
         game.next('pass', 2);
@@ -508,10 +665,10 @@ describe('strategy adapter', function() {
       it('should expose Hand to the declaration decision', function() {
 
         // given
-        const player = 1;
+        expect(game.state.player).to.equal(1);
 
         // when
-        bot.next(game, 'ask-declare', player);
+        bot.next(game, 'ask-declare');
 
         // then
         expect(contexts).to.have.length(1);
@@ -533,7 +690,7 @@ describe('strategy adapter', function() {
           contexts.push(context);
           return [ 'declare', { suit: Clubs, modifiers: NoModifiers } ];
         };
-        bot = new Automa(strategy);
+        bot = new Automa({ player: 1, strategy });
         game = new Game();
         game.next('start');
         game.next('pass', 2);
@@ -547,10 +704,10 @@ describe('strategy adapter', function() {
       it('should expose the removed Hand modifier to the declaration decision', function() {
 
         // given
-        const player = 1;
+        expect(game.state.player).to.equal(1);
 
         // when
-        bot.next(game, 'ask-declare', player);
+        bot.next(game, 'ask-declare');
 
         // then
         expect(contexts).to.have.length(1);
@@ -570,10 +727,10 @@ describe('strategy adapter', function() {
 
         // given
         const game = createGame();
-        const bot = new Automa();
+        const bot = new Automa({ player: 0 });
 
         // when
-        const decision = bot.next(game, 'ask-card', 0);
+        const decision = bot.next(game, 'ask-card');
 
         // then
         expect(decision).to.eql([ 'play-card', '♣7' ]);
@@ -598,7 +755,7 @@ describe('strategy adapter', function() {
       };
 
       // when
-      const custom = new Automa(strategy).next(game, 'ask-card', 0);
+      const custom = new Automa({ player: 0, strategy }).next(game, 'ask-card');
 
       // then
       expect(custom).to.eql([ 'play-card', '♣7' ]);
@@ -616,7 +773,7 @@ describe('strategy adapter', function() {
           contexts.push(context);
           return hand[0];
         };
-        const bot = new Automa(strategy);
+        const bot = new Automa({ player: 1, strategy });
         const game = new Game();
         game.next('start');
         game.next('pass', 2);
@@ -626,7 +783,7 @@ describe('strategy adapter', function() {
         game.next('declare', 1, { suit: Clubs });
 
         // when
-        bot.next(game, 'ask-card', 1);
+        bot.next(game, 'ask-card');
 
         // then
         expect(contexts).to.have.length(1);
@@ -646,7 +803,7 @@ describe('strategy adapter', function() {
           contexts.push(context);
           return hand[0];
         };
-        const bot = new Automa(strategy);
+        const bot = new Automa({ player: 1, strategy });
         const game = new Game();
         game.next('start');
         game.next('pass', 2);
@@ -657,7 +814,7 @@ describe('strategy adapter', function() {
         game.next('declare', 1, { suit: Clubs });
 
         // when
-        bot.next(game, 'ask-card', 1);
+        bot.next(game, 'ask-card');
 
         // then
         expect(contexts).to.have.length(1);
@@ -684,7 +841,7 @@ describe('strategy adapter', function() {
           }
         }
         const game = new Game();
-        const bots = [ 0, 1, 2 ].map(() => new Automa(new Strategy()));
+        const bots = [ 0, 1, 2 ].map(player => new Automa({ player, strategy: new Strategy() }));
 
         // when
         game.next('start');
@@ -696,7 +853,7 @@ describe('strategy adapter', function() {
 
         while (next[0] !== 'end') {
           const [ step, player ] = next;
-          const [ action, ...args ] = bots[player].next(game, step, player);
+          const [ action, ...args ] = bots[player].next(game, step);
           next = act(game, bots, action, player, ...args);
         }
 
@@ -719,10 +876,10 @@ describe('strategy adapter', function() {
       // given
       const game = new Game();
       const events = [ [], [], [] ];
-      const bots = events.map(observations => {
+      const bots = events.map((observations, seat) => {
         const strategy = createStrategy();
         strategy.observeSkat = (context, observation) => observations.push(observation);
-        return new Automa(strategy);
+        return new Automa({ player: seat, strategy });
       });
       game.next('start');
       act(game, bots, 'pass', 2);
@@ -766,7 +923,7 @@ describe('strategy adapter', function() {
           observations.push(observation);
         };
 
-        return new Automa(strategy);
+        return new Automa({ player: seat, strategy });
       });
 
       game.next('start');
@@ -804,8 +961,8 @@ describe('strategy adapter', function() {
         strategy.observeBid = (context, observation) => {
           heard.push(observation);
         };
-        bot = new Automa(strategy);
-        bots = [ bot, new Automa(), new Automa() ];
+        bot = new Automa({ player: 0, strategy });
+        bots = [ bot, new Automa({ player: 1 }), new Automa({ player: 2 }) ];
         game.next('start');
         act(game, bots, 'pass', 2);
         before = heard.slice();
@@ -815,7 +972,7 @@ describe('strategy adapter', function() {
       it('should not notify the strategy of the rejected bid', function() {
 
         // given
-        const [ bid, invalidAmount ] = bot.next(game, 'ask-bid', 0);
+        const [ bid, invalidAmount ] = bot.next(game, 'ask-bid');
 
         // when
         const submit = () => act(game, bots, bid, 0, invalidAmount);
@@ -830,12 +987,12 @@ describe('strategy adapter', function() {
       it('should notify the strategy of an accepted retry', function() {
 
         // given
-        const [ bid, invalidAmount ] = bot.next(game, 'ask-bid', 0);
+        const [ bid, invalidAmount ] = bot.next(game, 'ask-bid');
         expect(() => act(game, bots, bid, 0, invalidAmount)).to.throw('expected bid >= 18');
         amount = 48;
 
         // when
-        const [ retry, validAmount ] = bot.next(game, 'ask-bid', 0);
+        const [ retry, validAmount ] = bot.next(game, 'ask-bid');
         act(game, bots, retry, 0, validAmount);
 
         // then
@@ -864,7 +1021,7 @@ describe('strategy adapter', function() {
           return hand[0];
         };
 
-        return new Automa(strategy);
+        return new Automa({ player: seat, strategy });
       });
 
       game.next('start');
@@ -880,7 +1037,7 @@ describe('strategy adapter', function() {
       plans.forEach(declarations => {
         expect(declarations).to.eql([ { player: 0, suit: Clubs, modifiers: Hand } ]);
       });
-      expect(bots[1].next(game, 'ask-card', 1)[0]).to.equal('play-card');
+      expect(bots[1].next(game, 'ask-card')[0]).to.equal('play-card');
     });
 
 
@@ -891,10 +1048,10 @@ describe('strategy adapter', function() {
         // given
         const game = new Game();
         const plans = [ [], [], [] ];
-        const bots = plans.map(observations => {
+        const bots = plans.map((observations, seat) => {
           const strategy = createStrategy();
           strategy.observeDeclaration = (context, observation) => observations.push(observation);
-          return new Automa(strategy);
+          return new Automa({ player: seat, strategy });
         });
         game.next('start');
         act(game, bots, 'pass', 2);
@@ -920,7 +1077,7 @@ describe('strategy adapter', function() {
       const strategy = createStrategy();
 
       strategy.observeDeclaration = (context, observation) => declarations.push(observation);
-      const bots = [ new Automa(strategy), new Automa(), new Automa() ];
+      const bots = [ new Automa({ player: 0, strategy }), new Automa({ player: 1 }), new Automa({ player: 2 }) ];
 
       game.next('start');
       act(game, bots, 'pass', 2);
@@ -945,7 +1102,7 @@ describe('strategy adapter', function() {
       const strategy = createStrategy();
 
       strategy.observeBid = (context, observation) => heard.push(observation);
-      const bots = [ new Automa(strategy), new Automa(), new Automa() ];
+      const bots = [ new Automa({ player: 0, strategy }), new Automa({ player: 1 }), new Automa({ player: 2 }) ];
 
       // when
       let next = game.next('start').request;
@@ -975,7 +1132,7 @@ describe('strategy adapter', function() {
           tricks.push(trick);
         };
 
-        return new Automa(strategy);
+        return new Automa({ player: seat, strategy });
       });
 
       game.next('start');
@@ -988,7 +1145,7 @@ describe('strategy adapter', function() {
       // when
       while (next[0] !== 'end') {
         const [ step, player ] = next;
-        const [ action, ...args ] = bots[player].next(game, step, player);
+        const [ action, ...args ] = bots[player].next(game, step);
 
         next = act(game, bots, action, player, ...args);
       }
@@ -1007,12 +1164,12 @@ describe('strategy adapter', function() {
       // given
       const game = new Game();
       const seen = [ [], [], [] ];
-      const bots = seen.map(tricks => {
+      const bots = seen.map((tricks, seat) => {
         const strategy = new DefaultStrategy();
 
         strategy.observeTrick = (context, trick) => tricks.push(trick);
 
-        return new Automa(strategy);
+        return new Automa({ player: seat, strategy });
       });
 
       game.next('start');
@@ -1026,7 +1183,7 @@ describe('strategy adapter', function() {
       // when
       while (next[0] !== 'end') {
         const [ step, player ] = next;
-        const [ action, ...args ] = bots[player].next(game, step, player);
+        const [ action, ...args ] = bots[player].next(game, step);
 
         next = act(game, bots, action, player, ...args);
       }
@@ -1039,6 +1196,32 @@ describe('strategy adapter', function() {
 
 
   describe('strategy memory', function() {
+
+    it('should clear per-deal memory while retaining learned state across seat changes', function() {
+
+      // given
+      const learned = [];
+      let perDeal = [];
+      const strategy = createStrategy();
+      strategy.observeBid = (context, observation) => {
+        learned.push({ seat: context.player, bid: observation.bid });
+        perDeal.push(observation);
+      };
+      strategy.reset = () => {
+        perDeal = [];
+      };
+      const bot = new Automa({ player: 0, strategy });
+      bot.observe({ type: 'bid', actor: 2, bid: 24 });
+
+      // when
+      bot.reset(2);
+      bot.observe({ type: 'bid', actor: 1, bid: 30 });
+
+      // then
+      expect(perDeal).to.eql([ { player: 1, action: 'bid', bid: 30 } ]);
+      expect(learned).to.eql([ { seat: 0, bid: 24 }, { seat: 2, bid: 30 } ]);
+    });
+
 
     let heard, seen, bot;
 
@@ -1062,7 +1245,7 @@ describe('strategy adapter', function() {
         heard = [];
         seen = [];
       };
-      bot = new Automa(strategy);
+      bot = new Automa({ player: 0, strategy });
     });
 
 
@@ -1070,15 +1253,15 @@ describe('strategy adapter', function() {
 
       // given
       const game = createGame();
-      bot.observe({ type: 'bid', actor: 1, bid: 24 }, 0);
+      bot.observe({ type: 'bid', actor: 1, bid: 24 });
       bot.observe({
         type: 'trick-complete',
         game: { suit: Clubs, modifiers: Hand, player: 0 },
         trick: [ [ 0, '♦7' ], [ 1, '♦8' ], [ 2, '♦9' ] ]
-      }, 0);
+      });
 
       // when
-      const decision = bot.next(game, 'ask-card', 0);
+      const decision = bot.next(game, 'ask-card');
 
       // then
       expect(decision).to.eql([ 'play-card', '♣7' ]);
@@ -1090,12 +1273,12 @@ describe('strategy adapter', function() {
     it('should clear remembered observations on reset', function() {
 
       // given
-      bot.observe({ type: 'bid', actor: 1, bid: 24 }, 0);
+      bot.observe({ type: 'bid', actor: 1, bid: 24 });
       bot.observe({
         type: 'trick-complete',
         game: { suit: Clubs, modifiers: Hand, player: 0 },
         trick: [ [ 0, '♦7' ], [ 1, '♦8' ], [ 2, '♦9' ] ]
-      }, 0);
+      });
 
       // when
       bot.reset();
@@ -1110,14 +1293,14 @@ describe('strategy adapter', function() {
 
       // given
       const heard = [ [], [] ];
-      const bots = heard.map(observations => {
+      const bots = heard.map((observations, seat) => {
         const strategy = createStrategy();
         strategy.observeBid = (context, observation) => observations.push(observation);
-        return new Automa(strategy);
+        return new Automa({ player: seat, strategy });
       });
 
       // when
-      bots[0].observe({ type: 'bid', actor: 2, bid: 24 }, 0);
+      bots[0].observe({ type: 'bid', actor: 2, bid: 24 });
 
       // then
       expect(heard[0]).to.have.length(1);

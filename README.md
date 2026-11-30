@@ -36,49 +36,117 @@ Route `request` (`[ step, player ]`) to the requested player and deliver the
 addressed observations before their next decision. `game.state` includes private
 cards; do not expose it as a player view.
 
-After all-pass, `[ 'ask-declare', null ]` leaves the controller to stop or declare
-`{ suit: Ramsch }` or `{ suit: Schieberamsch }`.
+## Game loop
 
+An outside controller is responsible to run the game loop. Intially it assigns
+seats to players. For every round it re-seats players, starts a fresh `Game` and forwards actions between players and the game loop.
+
+Advancing the game yields both observations for players to share as well as the
+requested next thing to do for the loop or a player:
+
+```javascript
+// player <0> declares { suit: Clubs }
+const {
+  request,
+  observations
+} = game.next('declare', 0, { suit: Clubs });
+
+// game loop provides observation to players:
+// player <0> declared { suit: Clubs } game
+//
+// it also asks player <1> for a card
+//
+// {
+//   request: [ 'ask-card', 1 ],
+//   observations: [
+//     [ 1, { type: 'declare', actor: 0, game } ]
+//   ]
+// }
+```
+
+The game ends when the loop declares `[ 'end' ]`, or when the loop is asked to
+declare a game after all pass (`[ 'ask-declare', null ]`) and declines.
 
 ## Bots
 
-`Automa` adapts requests and accepted actions to a
-[strategy](./src/automa/types.d.ts). The controller owns execution and delivery:
+An `Automa` implements a bot - a computer controlled character that occupies a
+given player slot. It must be initialized with the player slot it occupies at
+construction time or during reset. It can wrap a [strategy](./src/automa/types.d.ts) that the player adheres to.
+
+A all-bot powered [game loop](#game-loop) could look like shown below:
 
 ```javascript
-import { Automa, Game, Schieberamsch } from 'skaat';
+import { Automa, Game, Ramsch } from 'skaat';
 
-const game = new Game();
+// players on the table, in order of seating
 const bots = [ new Automa(), new Automa(), new Automa() ];
 
-function submit(action, actor = null, ...args) {
-  const { request, observations } = game.next(action, actor, ...args);
-  for (const [ observation, player ] of observations) {
-    bots[player].observe(observation, player);
+function playGame(bots) {
+
+  const game = new Game();
+
+  // assign bots to their seat
+  bots.forEach((bot, seat) => bot.reset(seat));
+
+  // submit the next action against the game.
+  //
+  // return instructions to be handled by
+  // players / controller next
+  function submit(action, actor = null, ...args) {
+
+    // advance game
+    const {
+      request,
+      observations
+    } = game.next(action, actor, ...args);
+
+    // share observations with their respective players
+    // to support local learning
+    for (const [ observation, player ] of observations) {
+      bots[player].observe(observation);
+    }
+
+    // return player/controller instructions
+    // to be processed next
+    return request;
   }
-  return request;
+
+  let [ step, player ] = submit('start');
+
+  while (step !== 'end') {
+    let nextAction, args;
+
+    if (player === null) {
+
+      // everyone passes - controler decides how to handle
+      // either by breaking the loop (next game) *or* declaring Ramsch
+
+      // declare Ramsch after all pass
+      [ nextAction, ...args ] = [ 'declare', { suit: Ramsch } ];
+    } else {
+
+      // current player handles the action
+      [ nextAction, ...args ] = bots[player].next(game, step);
+    }
+
+    // who should do what, next?
+    [ step, player ] = submit(nextAction, player, ...args);
+  }
+
+  return game.getResult(); // undefined when all-pass is skipped
 }
 
-let [ request, player ] = submit('start');
+// how many games to play
+const numRounds = 10;
 
-while (request !== 'end') {
-  let decision;
+for (let round = 0; round < numRounds; round++) {
 
-  if (player === null) {
-    // Controller policy: play Schieberamsch after all-pass.
-    decision = [ 'declare', { suit: Schieberamsch } ];
-  } else {
-    decision = bots[player].next(game, request, player);
-  }
+  // re-seat players before every round
+  const seatedBots = bots.map((_, seat) => bots[(seat + round) % bots.length]);
 
-  const [ action, ...args ] = decision;
-  [ request, player ] = submit(action, player, ...args);
+  console.log('Game %s results', round, playGame(seatedBots));
 }
-
-console.log(game.getResult());
 ```
-
-Use one strategy instance per player and call `bot.reset()` before another deal.
 
 
 ## Related

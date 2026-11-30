@@ -30,7 +30,9 @@ ___Note:__ Yet to be released changes appear here._
 * Declare Ramsch variants with actor `null` after all-pass, not after a won auction.
 * Strategies implement `chooseSkat`; `chooseDeclaration` only declares. Pickup, discard, and declaration receive prospective `game`.
 * `Game.next()` returns `{ request, observations }`; observations are `[ observation, player ]` pairs.
-* Replace `Automa.observeBid`, `observeDeclaration`, and `observeTrick` with `observe(observation, player)`.
+* Replace `Automa.observeBid`, `observeDeclaration`, and `observeTrick` with `observe(observation)`.
+* Initialize `Automa` with a `player` seat, during construction or reset
+* `Automa` takes `{ player?, strategy? }` as arguments
 * Remove `skat` from decision contexts; discarded cards are delivered through observations.
 * Remove `pickedSkat` from declaration context; use `game.modifiers & Hand`.
 * Rename `Game.state.playerTricks` to `Game.state.tricksByPlayer`.

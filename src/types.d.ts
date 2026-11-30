@@ -52,6 +52,7 @@ export type Picture =
 
 export type Card = `${ColorSuit}${Picture}`;
 
+/** Seat index within a deal, not a persistent player identifier. */
 export type Player = number;
 
 export type GameModifiers = number;
