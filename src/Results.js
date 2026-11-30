@@ -175,7 +175,7 @@ function calculateSuitResults(players, state) {
 
   const outcome = result.outcome || (
     modifiers & Schwarz && tricksValue < 120 ? Loss : (
-      modifiers & Schneider && tricksValue <= 90 ? Loss : (
+      modifiers & Schneider && tricksValue < 90 ? Loss : (
         tricksValue <= 60 ? Loss : Win
       )
     )
@@ -190,7 +190,7 @@ function calculateSuitResults(players, state) {
     (modifiers & Schneider ? 1 : 0) +
     (modifiers & Schwarz ? 1 : 0) +
     (tricksValue === 120 ? 1 : 0) +
-    (tricksValue > 90 ? 1 : 0)
+    (tricksValue <= 30 || tricksValue >= 90 ? 1 : 0)
   );
 
   const points = (

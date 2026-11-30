@@ -9,6 +9,7 @@ import {
   Null,
   Hand,
   Overt,
+  Schneider,
   Contra,
   Re,
   Bock,
@@ -257,6 +258,114 @@ describe('Results', function() {
           });
 
 
+          describe('Schneider', function() {
+
+            it('should add Schneider when the declarer has exactly 90 points', function() {
+
+              // given
+              const state = declarerState(suit, NINETY_POINTS);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Win,
+                player: 1,
+                points: [ [], [ [ 'points', 3 * value ] ], [] ]
+              });
+            });
+
+
+            it('should not add Schneider for an 89-point win', function() {
+
+              // given
+              const state = declarerState(suit, EIGHTY_NINE_POINTS);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Win,
+                player: 1,
+                points: [ [], [ [ 'points', 2 * value ] ], [] ]
+              });
+            });
+
+
+            it('should add Schneider when the declarer loses with exactly 30 points', function() {
+
+              // given
+              const state = declarerState(suit, THIRTY_POINTS);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Loss,
+                player: 1,
+                points: [ [], [ [ 'points', -6 * value ] ], [] ]
+              });
+            });
+
+
+            it('should not add Schneider for a 31-point loss', function() {
+
+              // given
+              const state = declarerState(suit, THIRTY_ONE_POINTS);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Loss,
+                player: 1,
+                points: [ [], [ [ 'points', -4 * value ] ], [] ]
+              });
+            });
+
+
+            describe('when announced', function() {
+
+              it('should fulfill the announcement at exactly 90 points', function() {
+
+                // given
+                const state = declarerState(suit, NINETY_POINTS, Hand | Schneider);
+
+                // when
+                const result = calculateResults([ 0, 1, 2 ], state);
+
+                // then
+                expect(result).to.eql({
+                  outcome: Win,
+                  player: 1,
+                  points: [ [], [ [ 'points', 5 * value ] ], [] ]
+                });
+              });
+
+
+              it('should lose an unfulfilled announcement despite taking 89 points', function() {
+
+                // given
+                const state = declarerState(suit, EIGHTY_NINE_POINTS, Hand | Schneider);
+
+                // when
+                const result = calculateResults([ 0, 1, 2 ], state);
+
+                // then
+                expect(result).to.eql({
+                  outcome: Loss,
+                  player: 1,
+                  points: [ [], [ [ 'points', -8 * value ] ], [] ]
+                });
+              });
+            });
+          });
+
+
         });
       }
 
@@ -298,11 +407,21 @@ const SIXTY_POINTS = [ '♣A', '♠A', '♥A', '♦A', '♣10', '♣K', '♣J', 
 /** @type {Card[]} */
 const FIFTY_NINE_POINTS = [ '♣A', '♠A', '♥A', '♦A', '♣10', '♣Q', '♣J', '♣7', '♠7' ];
 
+/** @type {Card[]} */
+const NINETY_POINTS = [
+  '♣A', '♠A', '♥A', '♦A', '♣10', '♠10', '♥10', '♦10', '♣K', '♣J', '♣7', '♠7'
+];
 
 /** @type {Card[]} */
 const EIGHTY_NINE_POINTS = [
   '♣A', '♠A', '♥A', '♦A', '♣10', '♠10', '♥10', '♦10', '♣Q', '♣J', '♣7', '♠7'
 ];
+
+/** @type {Card[]} */
+const THIRTY_POINTS = [ '♣A', '♣10', '♣K', '♣Q', '♣J', '♣7' ];
+
+/** @type {Card[]} */
+const THIRTY_ONE_POINTS = [ '♣A', '♠A', '♣K', '♣Q', '♣J', '♣7' ];
 
 
 /**
