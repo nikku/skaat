@@ -6,7 +6,7 @@ export {
   dealCards,
   findCard,
   getCardValue,
-  getJacksModifier,
+  getMatadorsModifier,
   getTrickWinner,
   isValidTrickCard,
   semanticCompare,

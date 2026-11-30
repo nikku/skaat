@@ -171,7 +171,7 @@ function calculateSuitResults(players, state) {
   const {
     suit,
     modifiers,
-    jacks
+    matadors
   } = game;
 
   let {
@@ -207,7 +207,7 @@ function calculateSuitResults(players, state) {
 
   const basePoints = valueMap[suit];
   const gameModifier = (
-    jacks +
+    matadors +
     1 +
     (modifiers & Hand ? 1 : 0) +
     (modifiers & Overt ? 1 : 0) +

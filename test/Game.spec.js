@@ -693,6 +693,34 @@ describe('Game', function() {
           expect(game.state.player).to.equal(0);
         });
       });
+
+
+      describe('suit games', function() {
+
+        for (const suit of [ Clubs, Spades, Hearts, Diamonds ]) {
+
+          it(`should include the skat when counting ${suit} matadors beyond the jacks`, function() {
+
+            // given
+            const game = wonAuction();
+            const nonTrumps = AllCards.filter(card => !card.startsWith(suit) && !card.endsWith('J'));
+            game.state.hands[0] = [
+              '♣J', '♠J', '♥J', '♦J', `${suit}A`,
+              ...nonTrumps.slice(0, 5)
+            ];
+            game.state.skat = [ `${suit}10`, nonTrumps[5] ];
+            game.next('pass-skat', 0);
+
+            // when
+            game.next('declare', 0, { suit });
+
+            // then
+            expect(game.state.game.matadors).to.eql(6);
+          });
+        }
+
+      });
+
     });
 
 
@@ -896,7 +924,7 @@ describe('Game', function() {
             suit: Null
           });
 
-          expect(game.state.game.jacks).not.to.exist;
+          expect(game.state.game.matadors).not.to.exist;
 
           while (next) {
 
@@ -964,7 +992,7 @@ describe('Game', function() {
             suit: Clubs
           });
 
-          expect(game.state.game.jacks).to.exist;
+          expect(game.state.game.matadors).to.exist;
 
           while (next) {
 
@@ -1241,7 +1269,7 @@ describe('Game', function() {
         const game = wonAuction();
         game.next('pass-skat', 0);
         game.next('declare', 0, { suit: Grand });
-        const { jacks } = game.state.game;
+        const { matadors } = game.state.game;
 
         // when
         const { request } = game.next('give-up', 1);
@@ -1252,7 +1280,7 @@ describe('Game', function() {
           player: 0,
           outcome: 'win',
           reason: [ 1, 'give-up' ],
-          points: [ [ [ 'points', 24 * (jacks + 4) ] ], [], [] ]
+          points: [ [ [ 'points', 24 * (matadors + 4) ] ], [], [] ]
         });
       });
 
@@ -1264,7 +1292,7 @@ describe('Game', function() {
         game.next('pass-skat', 0);
         game.next('declare', 0, { suit: Grand });
         game.next('play-card', 1, validCard(game, 1));
-        const { jacks } = game.state.game;
+        const { matadors } = game.state.game;
         const hands = game.state.hands.map(hand => hand.slice());
         const trick = game.state.currentTrick.slice();
 
@@ -1272,7 +1300,7 @@ describe('Game', function() {
         game.next('give-up', 2);
 
         // then
-        expect(game.getResult().points).to.eql([ [ [ 'points', 24 * (jacks + 4) ] ], [], [] ]);
+        expect(game.getResult().points).to.eql([ [ [ 'points', 24 * (matadors + 4) ] ], [], [] ]);
         expect(game.state.hands).to.eql(hands);
         expect(game.state.currentTrick).to.eql(trick);
         expect(game.state.tricks).to.eql([]);

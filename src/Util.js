@@ -15,6 +15,7 @@ import {
  * @typedef { import('./types').Card } Card
  * @typedef { import('./types').Trick } Trick
  * @typedef { import('./types').Suit } Suit
+ * @typedef { import('./types').ColorSuit } ColorSuit
  * @typedef { import('./types').Picture } Picture
  * @typedef { import('./types').Player } Player
  */
@@ -251,34 +252,24 @@ export function findCard(suit, picture) {
 }
 
 /**
+ * Determine the consecutive top trumps held with or without.
+ *
  * @param {Card[]} cards
+ * @param {Suit} suit
  * @return {number}
  */
-export function getJacksModifier(cards) {
-  const result = ColorSuits.reduce((val, suit) => {
+export function getMatadorsModifier(cards, suit) {
+  const isColorSuit = ColorSuits.includes(/** @type {ColorSuit} */ (suit));
+  const matadors = /** @type {Card[]} */ ([
+    ...ColorSuits.map(color => `${color}${Jack}`),
+    ...(isColorSuit ? COLOR_PICTURES.map(picture => `${suit}${picture}`) : [])
+  ]);
+  const withMatadors = cards.includes(matadors[0]);
+  const firstDifference = matadors.findIndex(card => cards.includes(card) !== withMatadors);
 
-    // skip
-    if (val && val[2]) {
-      return val;
-    }
-
-    const foundJack = cards.some(findCard(suit, Jack));
-
-    if (val.length === 0) {
-      return [ 1, foundJack, false ];
-    } else {
-
-      const [ count, withJack ] = val;
-
-      if (withJack === foundJack) {
-        return [ count + 1, withJack, false ];
-      } else {
-        return [ count, withJack, true ];
-      }
-    }
-  }, []);
-
-  return result[0];
+  return firstDifference === -1
+    ? matadors.length
+    : firstDifference;
 }
 
 const dealSequence = Array.from('11122233344111122223333111222333').map(s => parseInt(s, 10));

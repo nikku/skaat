@@ -61,7 +61,7 @@ export type GameStep = string;
 export type DeclaredGame = {
   suit: Suit;
   modifiers: GameModifiers;
-  jacks: number;
+  matadors: number;
 };
 
 export type PointsPart = [ string, number ];

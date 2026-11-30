@@ -202,15 +202,15 @@ describe('Results', function() {
 
           describe('matadors', function() {
 
-            for (const jacks of [ 2, 4 ]) {
+            for (const matadors of [ 2, 4 ]) {
 
-              describe(`with a matador count of ${jacks}`, function() {
+              describe(`with a matador count of ${matadors}`, function() {
 
                 it('should include the count in a won game’s value', function() {
 
                   // given
                   const state = declarerState(suit, SIXTY_ONE_POINTS);
-                  state.game.jacks = jacks;
+                  state.game.matadors = matadors;
 
                   // when
                   const result = calculateResults([ 0, 1, 2 ], state);
@@ -219,7 +219,7 @@ describe('Results', function() {
                   expect(result).to.eql({
                     outcome: Win,
                     player: 1,
-                    points: [ [], [ [ 'points', (jacks + 1) * value ] ], [] ]
+                    points: [ [], [ [ 'points', (matadors + 1) * value ] ], [] ]
                   });
                 });
 
@@ -228,7 +228,7 @@ describe('Results', function() {
 
                   // given
                   const state = declarerState(suit, SIXTY_POINTS);
-                  state.game.jacks = jacks;
+                  state.game.matadors = matadors;
 
                   // when
                   const result = calculateResults([ 0, 1, 2 ], state);
@@ -237,11 +237,13 @@ describe('Results', function() {
                   expect(result).to.eql({
                     outcome: Loss,
                     player: 1,
-                    points: [ [], [ [ 'points', -2 * (jacks + 1) * value ] ], [] ]
+                    points: [ [], [ [ 'points', -2 * (matadors + 1) * value ] ], [] ]
                   });
                 });
               });
             }
+
+
           });
 
 
@@ -622,6 +624,31 @@ describe('Results', function() {
           });
         });
       }
+
+
+      describe('suit game matadors', function() {
+
+        for (const { name, suit, value } of DECLARER_GAMES.filter(game => game.suit !== Grand)) {
+
+          it(`should score a won ${name} Hand game with six matadors`, function() {
+
+            // given
+            const state = declarerState(suit, SIXTY_ONE_POINTS, Hand);
+            state.game.matadors = 6;
+
+            // when
+            const result = calculateResults([ 0, 1, 2 ], state);
+
+            // then
+            expect(result).to.eql({
+              outcome: Win,
+              player: 1,
+              points: [ [], [ [ 'points', 8 * value ] ], [] ]
+            });
+          });
+        }
+
+      });
 
 
       describe('Ramsch', function() {
@@ -1094,7 +1121,7 @@ function declarerState(suit, cards, modifiers = NoModifiers, skat = DEFAULT_SKAT
   const tricksByPlayer = [ wonTricks(remaining, 0), wonTricks(cards, 1), [] ];
 
   return {
-    game: { suit, modifiers, jacks: 1 },
+    game: { suit, modifiers, matadors: 1 },
     player: 1,
     skat: skat.slice(),
     tricksByPlayer,

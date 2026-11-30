@@ -31,7 +31,7 @@ const strategy: Strategy = new DefaultStrategy();
 const bot = new Automa({ player: 0, strategy });
 const defaultBot = new Automa({ player: 1 });
 const game = new Game();
-const declaration: DeclaredGame = { suit: Clubs, modifiers: 0, jacks: 1 };
+const declaration: DeclaredGame = { suit: Clubs, modifiers: 0, matadors: 1 };
 const tricks: State['tricksByPlayer'] = [];
 
 let heard: BidObservation[] = [];

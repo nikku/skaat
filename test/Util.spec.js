@@ -3,6 +3,7 @@ import { expect } from './chai.js';
 import {
   Null,
   Clubs,
+  ColorSuits,
   Ramsch,
   Grand,
   Hearts
@@ -12,7 +13,7 @@ import {
   semanticSort,
   isValidTrickCard,
   getTrickWinner,
-  getJacksModifier,
+  getMatadorsModifier,
   semanticCompare,
   beatsCompare,
   dealCards
@@ -133,20 +134,37 @@ describe('Util', function() {
   });
 
 
-  describe('#getJacksModifier', function() {
+  describe('#getMatadorsModifier', function() {
 
-    it('should compute modifier', function() {
+    it('should compute a Grand game modifier', function() {
 
       // with
-      expect(getJacksModifier(hand('♣J', '♦J'))).to.eql(1);
-      expect(getJacksModifier(hand('♣J', '♠J', '♦J'))).to.eql(2);
-      expect(getJacksModifier(hand('♣J', '♠J', '♥J', '♦J'))).to.eql(4);
+      expect(getMatadorsModifier(hand('♣J', '♦J'), Grand)).to.eql(1);
+      expect(getMatadorsModifier(hand('♣J', '♠J', '♦J'), Grand)).to.eql(2);
+      expect(getMatadorsModifier(hand('♣J', '♠J', '♥J', '♦J'), Grand)).to.eql(4);
 
       // without
-      expect(getJacksModifier(hand('♦J'))).to.eql(3);
-      expect(getJacksModifier(hand('♠J', '♦J'))).to.eql(1);
-      expect(getJacksModifier(hand('♥J'))).to.eql(2);
+      expect(getMatadorsModifier(hand('♦J'), Grand)).to.eql(3);
+      expect(getMatadorsModifier(hand('♠J', '♦J'), Grand)).to.eql(1);
+      expect(getMatadorsModifier(hand('♥J'), Grand)).to.eql(2);
     });
+
+
+    for (const suit of ColorSuits) {
+
+      it(`should count every ${suit} matador prefix with and without`, function() {
+        const matadorSequence = [
+          '♣J', '♠J', '♥J', '♦J',
+          `${suit}A`, `${suit}10`, `${suit}K`, `${suit}Q`,
+          `${suit}9`, `${suit}8`, `${suit}7`
+        ];
+
+        for (let count = 1; count <= matadorSequence.length; count++) {
+          expect(getMatadorsModifier(hand(...matadorSequence.slice(0, count)), suit)).to.eql(count);
+          expect(getMatadorsModifier(hand(...matadorSequence.slice(count)), suit)).to.eql(count);
+        }
+      });
+    }
 
   });
 
