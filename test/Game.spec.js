@@ -23,9 +23,9 @@ import {
 
 describe('Game', function() {
 
-  describe('states', function() {
+  describe('dealing', function() {
 
-    it('should initialize', function() {
+    it('should deal hands and skat while retaining the initial cards', function() {
 
       // given
       const game = new Game();
@@ -43,9 +43,12 @@ describe('Game', function() {
       expect(game.state.skat).to.eql(game.state.initialSkat);
       expect(game.state.hands).to.eql(game.state.initialHands);
     });
+  });
 
 
-    it('should run bidding', function() {
+  describe('bidding', function() {
+
+    it('should retain the winning bid and declarer', function() {
 
       // given
       const game = new Game();
@@ -80,6 +83,27 @@ describe('Game', function() {
       expect(game.state.player).to.eql(0);
     });
 
+
+    it('should leave the all-pass decision to the controller', function() {
+
+      // given
+      const game = new Game();
+      game.next('start');
+      game.next('pass', 2);
+      game.next('pass', 0);
+
+      // when
+      const { request } = game.next('pass', 1);
+
+      // then
+      expect(request).to.eql([ 'ask-declare', null ]);
+      expect(game.getResult()).not.to.exist;
+      expect(game.state.player).to.equal(null);
+    });
+  });
+
+
+  describe('skat pickup and discard', function() {
 
     it('should pick skat', function() {
 
@@ -333,111 +357,7 @@ describe('Game', function() {
     });
 
 
-    it('should leave the all-pass decision to the controller', function() {
-
-      // given
-      const game = new Game();
-
-      game.next('start');
-      game.next('pass', 2);
-      game.next('pass', 0);
-
-      // when
-      const { request } = game.next('pass', 1);
-
-      // then
-      expect(request).to.eql([ 'ask-declare', null ]);
-      expect(game.getResult()).not.to.exist;
-      expect(game.state.player).to.equal(null);
-    });
-
-
-    it('should require a declarer for a suit game', function() {
-
-      // given
-      const game = allPassedGame();
-      const before = game.state;
-
-      // when
-      const declare = () => game.next('declare', null, { suit: Clubs });
-
-      // then
-      expect(declare).to.throw('requires a player');
-      expect(game.state).to.equal(before);
-    });
-
-
-    describe('Ramsch', function() {
-
-      it('should reject declaration modifiers', function() {
-
-        // given
-        const game = allPassedGame();
-        const before = game.state;
-
-        // when
-        const declare = () => game.next('declare', null, { suit: Ramsch, modifiers: Hand });
-
-        // then
-        expect(declare).to.throw('illegal modifiers');
-        expect(game.state).to.equal(before);
-      });
-
-
-      it('should not replace a won auction', function() {
-
-        // given
-        const game = wonAuction();
-        game.next('pass-skat', 0);
-        const before = game.state;
-
-        // when
-        const declare = () => game.next('declare', 0, { suit: Ramsch });
-
-        // then
-        expect(declare).to.throw('all-pass auction');
-        expect(game.state).to.equal(before);
-      });
-
-
-    });
-
-
     describe('Schieberamsch', function() {
-
-      describe('declaration', function() {
-
-        it('should reject modifiers', function() {
-
-          // given
-          const game = allPassedGame();
-          const before = game.state;
-
-          // when
-          const declare = () => game.next('declare', null, { suit: Schieberamsch, modifiers: Hand });
-
-          // then
-          expect(declare).to.throw('illegal modifiers');
-          expect(game.state).to.equal(before);
-        });
-
-
-        it('should not replace a won auction', function() {
-
-          // given
-          const game = wonAuction();
-          game.next('pass-skat', 0);
-          const before = game.state;
-
-          // when
-          const declare = () => game.next('declare', 0, { suit: Schieberamsch });
-
-          // then
-          expect(declare).to.throw('all-pass auction');
-          expect(game.state).to.equal(before);
-        });
-      });
-
 
       describe('exchange validation', function() {
 
@@ -665,139 +585,293 @@ describe('Game', function() {
     });
 
 
-    it('should declare', function() {
+  });
 
-      // given
-      const game = new Game();
 
-      expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
-      expect(game.next('pass', 2).request).to.eql([ 'ask-bid', 0 ]);
-      expect(game.next('pass', 0).request).to.eql([ 'ask-bid', 1 ]);
-      expect(game.next('bid', 1, 18).request).to.eql([ 'ask-pick-skat', 1 ]);
+  describe('declaration', function() {
 
-      // when
-      const hand = game.state.hands[1];
+    describe('after exchanging the skat', function() {
 
-      expect(game.next('pick-skat', 1).request).to.eql([ 'ask-skat', 1 ]);
+      let game;
 
-      const newSkat = [ hand[1], hand[5] ];
-
-      expect(game.next('put-skat', 1, newSkat).request).to.eql([ 'ask-declare', 1 ]);
-
-      expect(() => {
-        game.next('declare', 1, {
-          suit: Null,
-          modifiers: Hand
-        });
-      }).to.throw(/cannot declare Hand/);
-
-      expect(() => {
-        game.next('declare', 1, {
-          suit: 'F',
-          modifiers: Hand
-        });
-      }).to.throw(/unknown suit <F>/);
-
-      expect(() => {
-        game.next('declare', 1, {
-          suit: Null,
-          modifiers: Schneider
-        });
-      }).to.throw(/illegal modifier <Schneider> for suit <Null>/);
-
-      expect(() => {
-        game.next('declare', 1, {
-          suit: Null,
-          modifiers: Schwarz
-        });
-      }).to.throw(/illegal modifier <Schwarz> for suit <Null>/);
-
-      expect(game.next('declare', 1, {
-        suit: Grand,
-        modifiers: Overt | Schwarz
-      }).request).to.eql([ 'ask-card', 1 ]);
-
-      // then
-      expect(game.state.game).to.include({
-        modifiers: Overt | Schwarz | Schneider,
-        suit: Grand
+      beforeEach(function() {
+        game = wonAuction();
+        game.next('pick-skat', 0);
+        game.next('put-skat', 0, game.state.hands[0].slice(0, 2));
       });
 
-      expect(game.state.player).to.eql(1);
+
+      it('should reject an unknown suit', function() {
+
+        // given
+        const declaration = { suit: 'F' };
+
+        // when
+        const declare = () => game.next('declare', 0, declaration);
+
+        // then
+        expect(declare).to.throw('unknown suit <F>');
+      });
+
+
+      it('should reject explicitly declaring Hand', function() {
+
+        // given
+        const declaration = { suit: Null, modifiers: Hand };
+
+        // when
+        const declare = () => game.next('declare', 0, declaration);
+
+        // then
+        expect(declare).to.throw('cannot declare Hand');
+      });
+
+
+      describe('after a rejected declaration', function() {
+
+        it('should accept a corrected declaration', function() {
+
+          // given
+          expect(() => game.next('declare', 0, { suit: 'F' })).to.throw('unknown suit');
+
+          // when
+          const { request } = game.next('declare', 0, { suit: Grand });
+
+          // then
+          expect(request).to.eql([ 'ask-card', 1 ]);
+          expect(game.state.game.suit).to.equal(Grand);
+          expect(game.state.player).to.equal(0);
+        });
+      });
+
+
+      describe('Null', function() {
+
+        it('should reject Schneider', function() {
+
+          // given
+          const declaration = { suit: Null, modifiers: Schneider };
+
+          // when
+          const declare = () => game.next('declare', 0, declaration);
+
+          // then
+          expect(declare).to.throw('illegal modifier <Schneider> for suit <Null>');
+        });
+
+
+        it('should reject Schwarz', function() {
+
+          // given
+          const declaration = { suit: Null, modifiers: Schwarz };
+
+          // when
+          const declare = () => game.next('declare', 0, declaration);
+
+          // then
+          expect(declare).to.throw('illegal modifier <Schwarz> for suit <Null>');
+        });
+      });
+
+
+      describe('Grand', function() {
+
+        it('should infer Schneider from announced Schwarz', function() {
+
+          // given
+          const declaration = { suit: Grand, modifiers: Overt | Schwarz };
+
+          // when
+          const { request } = game.next('declare', 0, declaration);
+
+          // then
+          expect(request).to.eql([ 'ask-card', 1 ]);
+          expect(game.state.game).to.include({
+            modifiers: Overt | Schwarz | Schneider,
+            suit: Grand
+          });
+          expect(game.state.player).to.equal(0);
+        });
+      });
     });
 
 
-    it('should run game', function() {
+    it('should require a declarer for a suit game', function() {
 
       // given
-      const game = new Game();
-
-      expect(game.next('start').request).to.eql([ 'ask-bid', 2 ]);
-      expect(game.next('bid', 2, 35).request).to.eql([ 'ask-ack', 1 ]);
-      expect(game.next('pass', 1).request).to.eql([ 'ask-bid', 0 ]);
-      expect(game.next('pass', 0).request).to.eql([ 'ask-pick-skat', 2 ]);
-      expect(game.next('pass-skat', 2).request).to.eql([ 'ask-declare', 2 ]);
+      const game = allPassedGame();
+      const before = game.state;
 
       // when
-      expect(game.next('declare', 2, {
-        suit: Grand
-      }).request).to.eql([ 'ask-card', 1 ]);
-
-      expect(game.state.game).to.include({
-        suit: Grand,
-        modifiers: NoModifiers | Hand
-      });
-
-      expect(game.state.player).to.eql(2);
-
-      expect(game.state.lastTrick).to.eql(null);
-      expect(game.state.tricksByPlayer).to.eql([
-        [], [], []
-      ]);
-
-      expect(game.state.tricks).to.eql([]);
-      expect(game.state.currentTrick).to.eql([]);
-
-      const validCard_1 = validCard(game, 1);
-
-      expect(game.next('play-card', 1, validCard_1).request).to.eql([ 'ask-card', 2 ]);
-
-      const validCard_2 = validCard(game, 2);
-
-      expect(game.next('play-card', 2, validCard_2).request).to.eql([ 'ask-card', 0 ]);
-
-      const validCard_0 = validCard(game, 0);
-
-      const next = game.next('play-card', 0, validCard_0).request;
+      const declare = () => game.next('declare', null, { suit: Clubs });
 
       // then
-      // round completed, last trick logged
-      expect(game.state.lastTrick).to.eql([
-        [ 1, validCard_1 ],
-        [ 2, validCard_2 ],
-        [ 0, validCard_0 ]
-      ]);
-
-      expect(game.state.tricks).to.eql([
-        game.state.lastTrick
-      ]);
-
-      expect(game.state.currentTrick).to.eql([]);
-
-      // last winner starts next round
-      const lastWinner = getTrickWinner(game.state.lastTrick, game.state.game.suit);
-
-      expect(game.state.tricksByPlayer).to.eql(
-        [ 0, 1, 2 ].map(p => p === lastWinner ? [
-          game.state.lastTrick
-        ] : [])
-      );
-
-      expect(next).to.eql([ 'ask-card', lastWinner ]);
+      expect(declare).to.throw('requires a player');
+      expect(game.state).to.equal(before);
     });
 
 
-    describe('should play', function() {
+    describe('Ramsch', function() {
+
+      it('should reject declaration modifiers', function() {
+
+        // given
+        const game = allPassedGame();
+        const before = game.state;
+
+        // when
+        const declare = () => game.next('declare', null, { suit: Ramsch, modifiers: Hand });
+
+        // then
+        expect(declare).to.throw('illegal modifiers');
+        expect(game.state).to.equal(before);
+      });
+
+
+      it('should not replace a won auction', function() {
+
+        // given
+        const game = wonAuction();
+        game.next('pass-skat', 0);
+        const before = game.state;
+
+        // when
+        const declare = () => game.next('declare', 0, { suit: Ramsch });
+
+        // then
+        expect(declare).to.throw('all-pass auction');
+        expect(game.state).to.equal(before);
+      });
+    });
+
+
+    describe('Schieberamsch', function() {
+
+      it('should reject declaration modifiers', function() {
+
+        // given
+        const game = allPassedGame();
+        const before = game.state;
+
+        // when
+        const declare = () => game.next('declare', null, { suit: Schieberamsch, modifiers: Hand });
+
+        // then
+        expect(declare).to.throw('illegal modifiers');
+        expect(game.state).to.equal(before);
+      });
+
+
+      it('should not replace a won auction', function() {
+
+        // given
+        const game = wonAuction();
+        game.next('pass-skat', 0);
+        const before = game.state;
+
+        // when
+        const declare = () => game.next('declare', 0, { suit: Schieberamsch });
+
+        // then
+        expect(declare).to.throw('all-pass auction');
+        expect(game.state).to.equal(before);
+      });
+    });
+  });
+
+
+  describe('card play', function() {
+
+    describe('after a declaration', function() {
+
+      it('should initialize an empty trick history', function() {
+
+        // given
+        const game = wonAuction();
+        game.next('pass-skat', 0);
+
+        // when
+        const { request } = game.next('declare', 0, { suit: Grand });
+
+        // then
+        expect(request).to.eql([ 'ask-card', 1 ]);
+        expect(game.state.game).to.include({ suit: Grand, modifiers: Hand });
+        expect(game.state.player).to.equal(0);
+        expect(game.state.lastTrick).to.equal(null);
+        expect(game.state.tricksByPlayer).to.eql([ [], [], [] ]);
+        expect(game.state.tricks).to.eql([]);
+        expect(game.state.currentTrick).to.eql([]);
+      });
+    });
+
+
+    describe('within a trick', function() {
+
+      let game;
+
+      beforeEach(function() {
+        game = wonAuction();
+        game.next('pass-skat', 0);
+        game.next('declare', 0, { suit: Grand });
+      });
+
+
+      it('should request cards in player order until the trick is complete', function() {
+
+        // given
+        const firstCard = validCard(game, 1);
+
+        // when
+        const first = game.next('play-card', 1, firstCard);
+        const second = game.next('play-card', 2, validCard(game, 2));
+
+        // then
+        expect(first.request).to.eql([ 'ask-card', 2 ]);
+        expect(second.request).to.eql([ 'ask-card', 0 ]);
+      });
+
+
+      it('should record a completed trick', function() {
+
+        // given
+        const first = validCard(game, 1);
+        game.next('play-card', 1, first);
+        const second = validCard(game, 2);
+        game.next('play-card', 2, second);
+        const third = validCard(game, 0);
+        const trick = [ [ 1, first ], [ 2, second ], [ 0, third ] ];
+
+        // when
+        game.next('play-card', 0, third);
+
+        // then
+        expect(game.state.lastTrick).to.eql(trick);
+        expect(game.state.tricks).to.eql([ trick ]);
+        expect(game.state.currentTrick).to.eql([]);
+        const winner = getTrickWinner(game.state.lastTrick, Grand);
+        expect(game.state.tricksByPlayer).to.eql(
+          [ 0, 1, 2 ].map(player => player === winner ? [ trick ] : [])
+        );
+      });
+
+
+      it('should request the next card from the trick winner', function() {
+
+        // given
+        game.next('play-card', 1, validCard(game, 1));
+        game.next('play-card', 2, validCard(game, 2));
+
+        // when
+        const { request } = game.next('play-card', 0, validCard(game, 0));
+
+        // then
+        const winner = getTrickWinner(game.state.lastTrick, Grand);
+        expect(request).to.eql([ 'ask-card', winner ]);
+      });
+    });
+
+
+    describe('complete deals', function() {
 
       describe('Null', function() {
 
@@ -1235,7 +1309,6 @@ describe('Game', function() {
   });
 
 });
-
 
 
 // helpers ////////////////
