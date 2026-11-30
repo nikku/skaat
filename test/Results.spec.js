@@ -48,6 +48,50 @@ describe('Results', function() {
 
       describe('Null', function() {
 
+        for (const { name, modifiers, value } of [
+          { name: 'without modifiers', modifiers: NoModifiers, value: 23 },
+          { name: 'Hand', modifiers: Hand, value: 35 },
+          { name: 'Overt', modifiers: Overt, value: 46 },
+          { name: 'Hand and Overt', modifiers: Hand | Overt, value: 59 }
+        ]) {
+
+          describe(name, function() {
+
+            it('should award the fixed value for taking no tricks', function() {
+
+              // given
+              const state = declarerState(Null, [], modifiers);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Win,
+                player: 1,
+                points: [ [], [ [ 'points', value ] ], [] ]
+              });
+            });
+
+
+            it('should lose double the fixed value even for a zero-point trick', function() {
+
+              // given
+              const state = declarerState(Null, ZERO_POINT_TRICK, modifiers);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Loss,
+                player: 1,
+                points: [ [], [ [ 'points', -2 * value ] ], [] ]
+              });
+            });
+          });
+        }
+
 
         describe('doubling modifiers', function() {
 
@@ -158,6 +202,123 @@ describe('Results', function() {
       for (const { name, suit, value } of DECLARER_GAMES) {
 
         describe(name, function() {
+
+          it('should win with 61 points', function() {
+
+            // given
+            const state = declarerState(suit, SIXTY_ONE_POINTS);
+            const before = JSON.stringify(state);
+
+            // when
+            const result = calculateResults([ 0, 1, 2 ], state);
+
+            // then
+            expect(result).to.eql({
+              outcome: Win,
+              player: 1,
+              points: [ [], [ [ 'points', 2 * value ] ], [] ]
+            });
+            expect(JSON.stringify(state)).to.equal(before);
+          });
+
+
+          it('should lose with 60 points and double the game value', function() {
+
+            // given
+            const state = declarerState(suit, SIXTY_POINTS);
+
+            // when
+            const result = calculateResults([ 0, 1, 2 ], state);
+
+            // then
+            expect(result).to.eql({
+              outcome: Loss,
+              player: 1,
+              points: [ [], [ [ 'points', -4 * value ] ], [] ]
+            });
+          });
+
+
+          describe('matadors', function() {
+
+            for (const jacks of [ 2, 4 ]) {
+
+              describe(`with a matador count of ${jacks}`, function() {
+
+                it('should include the count in a won game’s value', function() {
+
+                  // given
+                  const state = declarerState(suit, SIXTY_ONE_POINTS);
+                  state.game.jacks = jacks;
+
+                  // when
+                  const result = calculateResults([ 0, 1, 2 ], state);
+
+                  // then
+                  expect(result).to.eql({
+                    outcome: Win,
+                    player: 1,
+                    points: [ [], [ [ 'points', (jacks + 1) * value ] ], [] ]
+                  });
+                });
+
+
+                it('should double the full value of a lost game', function() {
+
+                  // given
+                  const state = declarerState(suit, SIXTY_POINTS);
+                  state.game.jacks = jacks;
+
+                  // when
+                  const result = calculateResults([ 0, 1, 2 ], state);
+
+                  // then
+                  expect(result).to.eql({
+                    outcome: Loss,
+                    player: 1,
+                    points: [ [], [ [ 'points', -2 * (jacks + 1) * value ] ], [] ]
+                  });
+                });
+              });
+            }
+          });
+
+
+          describe('Hand', function() {
+
+            it('should add one to the game multiplier for a win', function() {
+
+              // given
+              const state = declarerState(suit, SIXTY_ONE_POINTS, Hand);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Win,
+                player: 1,
+                points: [ [], [ [ 'points', 3 * value ] ], [] ]
+              });
+            });
+
+
+            it('should include Hand before doubling a loss', function() {
+
+              // given
+              const state = declarerState(suit, SIXTY_POINTS, Hand);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Loss,
+                player: 1,
+                points: [ [], [ [ 'points', -6 * value ] ], [] ]
+              });
+            });
+          });
 
 
           describe('doubling modifiers', function() {
@@ -462,8 +623,45 @@ describe('Results', function() {
           });
 
 
+          describe('Overt', function() {
+
+            it('should add Overt to a fulfilled Hand, Schneider and Schwarz announcement', function() {
+
+              // given
+              const state = declarerState(suit, ALL_TRICK_CARDS, Hand | Schneider | Schwarz | Overt);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Win,
+                player: 1,
+                points: [ [], [ [ 'points', 8 * value ] ], [] ]
+              });
+            });
+
+
+            it('should double the full Overt value when Schwarz is not achieved', function() {
+
+              // given
+              const cards = ALL_TRICK_CARDS.filter(card => !ZERO_POINT_TRICK.includes(card));
+              const state = declarerState(suit, cards, Hand | Schneider | Schwarz | Overt);
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result).to.eql({
+                outcome: Loss,
+                player: 1,
+                points: [ [], [ [ 'points', -14 * value ] ], [] ]
+              });
+            });
+          });
         });
       }
+
 
       describe('Ramsch', function() {
 
