@@ -67,6 +67,32 @@ const {
 The game ends when the loop declares `[ 'end' ]`, or when the loop is asked to
 declare a game after all pass (`[ 'ask-declare', null ]`) and declines.
 
+### Initialize from an existing position
+
+Pass the game data and its pending request from the same action boundary:
+
+```javascript
+const original = new Game();
+const { request } = original.next('start');
+
+const continued = new Game({}, {
+  state: original.state,
+  request
+});
+
+continued.next('pass', request[1]);
+```
+
+* `state` is Game's data, including hands, auction and trick history.
+* `request` is `[ step, actor ]`, exactly as returned by `Game.next()`.
+  Actor `0` is a player; `null` identifies the controller.
+* The state machine consumes the same request tuple.
+
+Without initialization, the request starts at `[ 'initial', null ]`. The cursor
+values are read at construction; Game retains the supplied data by reference.
+Initialization neither deals again nor replays actions/observations. Supply
+mutually consistent data and request; this is not full saved-game validation.
+
 ## Bots
 
 An `Automa` implements a bot - a computer controlled character that occupies a

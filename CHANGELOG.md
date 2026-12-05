@@ -31,6 +31,7 @@ ___Note:__ Yet to be released changes appear here._
 
 ### Breaking Changes
 
+* Initialize existing games with `{ state, request }`, where `request` is `[ step, actor ]` ([#13](https://github.com/nikku/skaat/pull/13)).
 * `Result.player` identifies the declarer and is `null` for Ramsch variants.
 * Won auctions request `ask-pick-skat` before `ask-declare`; pickup cannot be repeated.
 * Declare Ramsch variants with actor `null` after all-pass, not after a won auction.

@@ -39,8 +39,7 @@ import createObservations from './Observations.js';
  *
  * @typedef { {
  *   state: Partial<State>,
- *   initialStep: GameStep,
- *   expectedActor: Player
+ *   request: [ step: GameStep, actor: Player | null ]
  * } } GameInit
  */
 
@@ -564,7 +563,7 @@ export default function Game(options, init) {
       [ 'end' ]
     ],
     verbose
-  });
+  }, init);
 
 
   // API ///////////////////////
