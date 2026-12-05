@@ -2,6 +2,7 @@
 
 import {
   AllSuits,
+  BidValues,
   Null,
   Ramsch,
   Schieberamsch,
@@ -121,10 +122,14 @@ export default function Game(options, init) {
           throw new Error(`expected integral bid, found ${playerBid}`);
         }
 
-        const minBid = (bid ? bid : 18);
+        const minBid = (bid ? bid + 1 : 18);
 
         if (playerBid < minBid) {
           throw new Error(`expected bid >= ${minBid}, found ${playerBid}`);
+        }
+
+        if (!BidValues.includes(playerBid)) {
+          throw new Error(`invalid game value <${playerBid}>`);
         }
 
         if (acknowledger) {

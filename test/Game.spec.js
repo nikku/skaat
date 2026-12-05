@@ -17,7 +17,8 @@ import {
   NoModifiers,
   isValidTrickCard,
   getTrickWinner,
-  AllCards
+  AllCards,
+  BidValues
 } from '../src/index.js';
 
 
@@ -68,6 +69,95 @@ describe('Game', function() {
         expect(game.next('bid', 2, 18).request).to.eql([ 'ask-ack', 1 ]);
       });
     }
+
+
+    for (const bid of [ 19, 21, 25, 51, 56, 128, 217, 265, 1000 ]) {
+
+      it(`should reject non-game bid <${bid}> without changing state`, function() {
+
+        // given
+        const game = new Game();
+        game.next('start');
+        const before = game.state;
+        const snapshot = JSON.stringify(before);
+
+        // when
+        const submit = () => game.next('bid', 2, bid);
+
+        // then
+        expect(submit).to.throw('invalid game value');
+        expect(game.state).to.equal(before);
+        expect(JSON.stringify(game.state)).to.equal(snapshot);
+        expect(game.next('bid', 2, 18).request).to.eql([ 'ask-ack', 1 ]);
+      });
+    }
+
+
+    for (const bid of BidValues) {
+
+      it(`should accept game value <${bid}> as an opening bid`, function() {
+
+        // given
+        const game = new Game();
+        game.next('start');
+
+        // then
+        expect(game.next('bid', 2, bid).request).to.eql([ 'ask-ack', 1 ]);
+      });
+    }
+
+
+    it('should require a higher bid after acknowledgement', function() {
+
+      // given
+      const game = new Game();
+      game.next('start');
+      game.next('bid', 2, 18);
+      game.next('ack', 1);
+      const before = game.state;
+
+      // when
+      const repeat = () => game.next('bid', 2, 18);
+
+      // then
+      expect(repeat).to.throw('expected bid >= 19');
+      expect(game.state).to.equal(before);
+      expect(game.next('bid', 2, 20).request).to.eql([ 'ask-ack', 1 ]);
+    });
+
+
+    it('should require a higher bid from a new challenger', function() {
+
+      // given
+      const game = new Game();
+      game.next('start');
+      game.next('bid', 2, 18);
+      game.next('pass', 1);
+      const before = game.state;
+
+      // then
+      expect(() => game.next('bid', 0, 18)).to.throw('expected bid >= 19');
+      expect(game.state).to.equal(before);
+      expect(game.next('bid', 0, 20).request).to.eql([ 'ask-ack', 2 ]);
+    });
+
+
+    it('should allow acknowledgement but no further bid at the maximum', function() {
+
+      // given
+      const game = new Game();
+      game.next('start');
+      game.next('bid', 2, 264);
+      game.next('ack', 1);
+      const before = game.state;
+
+      // then
+      expect(() => game.next('bid', 2, 264)).to.throw('expected bid >= 265');
+      expect(() => game.next('bid', 2, 265)).to.throw('invalid game value');
+      expect(game.state).to.equal(before);
+      expect(game.next('pass', 2).request).to.eql([ 'ask-bid', 0 ]);
+      expect(game.next('pass', 0).request).to.eql([ 'ask-pick-skat', 1 ]);
+    });
 
 
     it('should retain the winning bid and declarer', function() {
