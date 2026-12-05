@@ -456,7 +456,7 @@ export default function Game(options, init) {
 
         // remove card from hand
         const hands = state.hands.map((hand, p) => {
-          if (player !== player) {
+          if (p !== player) {
             return hand;
           } else {
             return hand.filter(c => c !== card);
