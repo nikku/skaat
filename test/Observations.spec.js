@@ -8,6 +8,8 @@ import {
   Grand,
   Null,
   Hand,
+  Schneider,
+  Schwarz,
   Ramsch,
   Schieberamsch,
   isValidTrickCard
@@ -253,6 +255,47 @@ describe('Observations', function() {
 
 
   describe('declarations', function() {
+
+    it('should report normalized legal announcements to every player', function() {
+
+      // given
+      const game = wonAuction();
+      game.next('pass-skat', 0);
+
+      // when
+      const transition = game.next('declare', 0, { suit: Grand, modifiers: Schwarz });
+
+      // then
+      expect(transition.observations).to.eql([ 0, 1, 2 ].map(player => [
+        {
+          type: 'declare',
+          actor: 0,
+          game: { suit: Grand, modifiers: Hand | Schwarz | Schneider, player: 0 }
+        },
+        player
+      ]));
+    });
+
+
+    it('should preserve prior observations when rejecting an announcement after pickup', function() {
+
+      // given
+      const game = wonAuction();
+      game.next('pick-skat', 0);
+      const transition = game.next('put-skat', 0, game.state.hands[0].slice(0, 2));
+      const snapshot = JSON.stringify(transition);
+
+      // when
+      const declare = () => game.next('declare', 0, { suit: Clubs, modifiers: Schneider });
+
+      // then
+      expect(declare).to.throw('announcing Schneider or Schwarz requires Hand');
+      expect(JSON.stringify(transition)).to.equal(snapshot);
+      const corrected = game.next('declare', 0, { suit: Clubs });
+      expect(corrected.observations).to.eql([ 0, 1, 2 ].map(player =>
+        [ { type: 'declare', actor: 0, game: { suit: Clubs, modifiers: 0, player: 0 } }, player ]));
+    });
+
 
     it('should report the accepted game, including engine-managed Hand', function() {
 

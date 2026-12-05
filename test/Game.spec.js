@@ -590,6 +590,99 @@ describe('Game', function() {
 
   describe('declaration', function() {
 
+    describe('announced win levels', function() {
+
+      for (const suit of [ Clubs, Spades, Hearts, Diamonds, Grand ]) {
+        for (const modifiers of [ Schneider, Schwarz, Schneider | Schwarz ]) {
+
+          it(`should reject ${suit} with modifiers ${modifiers} after pickup without changing state`, function() {
+
+            // given
+            const game = new Game();
+            game.next('start');
+            game.next('bid', 2, 18);
+            game.next('pass', 1);
+            game.next('pass', 0);
+            game.next('pick-skat', 2);
+            game.next('put-skat', 2, game.state.hands[2].slice(0, 2));
+            const before = game.state;
+            const snapshot = JSON.stringify(before);
+            const declaration = { suit, modifiers };
+
+            // when
+            const declare = () => game.next('declare', 2, declaration);
+
+            // then
+            expect(declare).to.throw('announcing Schneider or Schwarz requires Hand');
+            expect(game.state).to.equal(before);
+            expect(JSON.stringify(game.state)).to.equal(snapshot);
+            expect(declaration).to.eql({ suit, modifiers });
+            expect(game.next('declare', 2, { suit }).request).to.eql([ 'ask-card', 1 ]);
+            expect(game.state.game.modifiers).to.equal(0);
+          });
+
+
+          it(`should accept ${suit} with modifiers ${modifiers} after passing the skat`, function() {
+
+            // given
+            const game = wonAuction();
+            game.next('pass-skat', 0);
+            const declaration = { suit, modifiers };
+
+            // when
+            const { request } = game.next('declare', 0, declaration);
+
+            // then
+            expect(request).to.eql([ 'ask-card', 1 ]);
+            expect(game.state.game).to.include({
+              suit,
+              modifiers: Hand | modifiers | (modifiers & Schwarz ? Schneider : 0)
+            });
+            expect(declaration).to.eql({ suit, modifiers });
+          });
+        }
+      }
+
+
+      for (const modifiers of [ Schneider, Schwarz ]) {
+
+        it(`should reject Null with modifiers ${modifiers} even after passing the skat`, function() {
+
+          // given
+          const game = wonAuction();
+          game.next('pass-skat', 0);
+          const before = game.state;
+          const snapshot = JSON.stringify(before);
+
+          // when
+          const declare = () => game.next('declare', 0, { suit: Null, modifiers });
+
+          // then
+          expect(declare).to.throw(`illegal modifier <${modifiers === Schneider ? 'Schneider' : 'Schwarz'}> for suit <Null>`);
+          expect(game.state).to.equal(before);
+          expect(JSON.stringify(game.state)).to.equal(snapshot);
+        });
+      }
+
+
+      it('should retain Overt when inferring Schneider from legal announced Schwarz', function() {
+
+        // given
+        const game = wonAuction();
+        game.next('pass-skat', 0);
+
+        // when
+        game.next('declare', 0, { suit: Grand, modifiers: Overt | Schwarz });
+
+        // then
+        expect(game.state.game).to.include({
+          suit: Grand,
+          modifiers: Hand | Overt | Schwarz | Schneider
+        });
+      });
+    });
+
+
     describe('after exchanging the skat', function() {
 
       let game;
@@ -647,6 +740,17 @@ describe('Game', function() {
 
       describe('Null', function() {
 
+        it('should still allow Null Overt after pickup', function() {
+
+          // when
+          const { request } = game.next('declare', 0, { suit: Null, modifiers: Overt });
+
+          // then
+          expect(request).to.eql([ 'ask-card', 1 ]);
+          expect(game.state.game).to.include({ suit: Null, modifiers: Overt });
+        });
+
+
         it('should reject Schneider', function() {
 
           // given
@@ -670,27 +774,6 @@ describe('Game', function() {
 
           // then
           expect(declare).to.throw('illegal modifier <Schwarz> for suit <Null>');
-        });
-      });
-
-
-      describe('Grand', function() {
-
-        it('should infer Schneider from announced Schwarz', function() {
-
-          // given
-          const declaration = { suit: Grand, modifiers: Overt | Schwarz };
-
-          // when
-          const { request } = game.next('declare', 0, declaration);
-
-          // then
-          expect(request).to.eql([ 'ask-card', 1 ]);
-          expect(game.state.game).to.include({
-            modifiers: Overt | Schwarz | Schneider,
-            suit: Grand
-          });
-          expect(game.state.player).to.equal(0);
         });
       });
 
