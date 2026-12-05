@@ -131,7 +131,7 @@ export default function Game(options, init) {
           throw new Error(`invalid game value <${playerBid}>`);
         }
 
-        if (acknowledger) {
+        if (acknowledger !== undefined && acknowledger !== null) {
           state = {
             ...state,
             bidding: {
@@ -172,7 +172,7 @@ export default function Game(options, init) {
         // last player remaining is leader
         if (
           (participants.length === 0) ||
-          (participants.length === 1 && leader)
+          (participants.length === 1 && leader !== null)
         ) {
           state = {
             ...state,
