@@ -20,7 +20,8 @@ import {
 
 import {
   getCardValue,
-  getTrickWinner
+  getTrickWinner,
+  getMatadorsModifier
 } from './Util.js';
 
 /**
@@ -127,14 +128,46 @@ function calculateNullResults(players, state) {
 
   const outcome = result.outcome || (tricksByPlayer[player].length === 0 ? Win : Loss);
 
-  const modifierMap = {
-    [ 0 ]: 23,
-    [ Hand ]: 35,
-    [ Overt ]: 46,
-    [ Hand | Overt ]: 59
-  };
+  const basePoints = getNullValue(modifiers);
 
-  const basePoints = modifierMap[modifiers & (Hand | Overt)];
+  if ((state.bidding?.bid || 0) > basePoints) {
+    const suit = state.nullSettlement;
+
+    if (![ Clubs, Spades, Hearts, Diamonds, Grand ].includes(suit)) {
+      throw new Error('overbid Null requires a Suit/Grand settlement choice');
+    }
+
+    // ISkO 3.6.2, official decision collection, inquiries 1–5:
+    // the Null declaration is irrevocable and already lost. The declarer
+    // chooses a basic Suit/Grand loss, not another Null variant.
+    const cards = state.initialHands && state.initialSkat
+      ? [ ...state.initialHands[player], ...state.initialSkat ]
+      : (state.tricks?.length || 0) === 0 && state.hands?.[player]?.length === 10
+        ? [ ...state.hands[player], ...state.skat ]
+        : null;
+
+    if (!cards) {
+      throw new Error('overbid Null settlement requires the original declarer cards and skat');
+    }
+
+    const baseValue = SUIT_VALUES[suit];
+    const value = Math.max(
+      baseValue * (getMatadorsModifier(cards, suit) + 1),
+      Math.ceil(state.bidding.bid / baseValue) * baseValue
+    );
+    const points = -2 * value *
+      ((modifiers & Contra) === Contra ? 2 : 1) *
+      ((modifiers & Re) === Re ? 2 : 1) *
+      ((modifiers & Bock) === Bock ? 2 : 1);
+
+    return {
+      ...result,
+      outcome: Loss,
+      player,
+      settlementSuit: suit,
+      points: players.map(p => p === player ? [ [ 'points', points ] ] : [])
+    };
+  }
 
   const points = (
     (basePoints) *
@@ -151,6 +184,29 @@ function calculateNullResults(players, state) {
     points: players.map(p => p === player ? [ [ 'points', points ] ] : [])
   };
 }
+
+/**
+ * Fixed Null value before loss doubling or house multipliers (ISkO 2.4.2).
+ *
+ * @param {number} modifiers
+ * @return {number}
+ */
+export function getNullValue(modifiers) {
+  return {
+    [ 0 ]: 23,
+    [ Hand ]: 35,
+    [ Overt ]: 46,
+    [ Hand | Overt ]: 59
+  }[modifiers & (Hand | Overt)];
+}
+
+const SUIT_VALUES = {
+  [ Clubs ]: 12,
+  [ Spades ]: 11,
+  [ Hearts ]: 10,
+  [ Diamonds ]: 9,
+  [ Grand ]: 24
+};
 
 /**
  * Calculate a suit (or Grand) result
@@ -178,14 +234,6 @@ function calculateSuitResults(players, state) {
     result = {}
   } = state;
 
-  const valueMap = {
-    [ Clubs ]: 12,
-    [ Spades ]: 11,
-    [ Hearts ]: 10,
-    [ Diamonds ]: 9,
-    [ Grand ]: 24
-  };
-
   const playerTricks = tricksByPlayer[player];
   const opponentGaveUp = result.reason?.[1] === 'give-up' && result.reason[0] !== player;
   const remainingCards = opponentGaveUp ? [
@@ -205,7 +253,13 @@ function calculateSuitResults(players, state) {
     )
   );
 
-  const basePoints = valueMap[suit];
+  // ISkO 4.4.1, official decision collection, inquiry 2: immediate
+  // concession (or after the first trick) loses simply, not Schwarz.
+  const earlyConcession = result.reason?.[0] === player &&
+    result.reason[1] === 'give-up' && state.hands?.[player]?.length >= 9;
+  const schwarz = earlyConcession ? modifiers & Schwarz : trickCount === 0 || trickCount === 10;
+  const schneider = earlyConcession ? modifiers & Schneider : tricksValue <= 30 || tricksValue >= 90;
+  const basePoints = SUIT_VALUES[suit];
   const gameModifier = (
     matadors +
     1 +
@@ -213,8 +267,8 @@ function calculateSuitResults(players, state) {
     (modifiers & Overt ? 1 : 0) +
     (modifiers & Schneider ? 1 : 0) +
     (modifiers & Schwarz ? 1 : 0) +
-    (trickCount === 0 || trickCount === 10 ? 1 : 0) +
-    (tricksValue <= 30 || tricksValue >= 90 ? 1 : 0)
+    (schwarz ? 1 : 0) +
+    (schneider ? 1 : 0)
   );
 
   // ISkO 3.6.1 and 3.6.3: an overbid loses at a multiple of the

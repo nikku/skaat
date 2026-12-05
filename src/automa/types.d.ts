@@ -1,5 +1,7 @@
 import {
   Card,
+  ColorSuit,
+  Grand,
   GameModifiers,
   ObservedGame,
   Player,
@@ -42,9 +44,17 @@ export type ChooseDeclarationContext = Omit<ChooseSkatContext, 'phase'> & {
 
 export type BidDecision = [ 'bid', number ] | [ 'pass' ];
 export type AcknowledgeDecision = [ 'ack' ] | [ 'pass' ];
-export type DeclarationDecision = [ 'declare', Game ];
+export type DeclarationDecision = [ 'declare', Game ] | [ 'give-up', Game ];
 
-export type SkatDecision = [ 'pick-skat' ] | [ 'pass-skat' ];
+export type SkatDecision = [ 'pick-skat' ] | [ 'pass-skat' ] | [ 'give-up', Game ];
+
+export type LossGameDecision = [ 'give-up', { suit: ColorSuit | Grand } ];
+
+export type ChooseLossGameContext = EvaluationContext & {
+  phase: 'settle-loss',
+  /** Game is irrevocably lost; these are engine-valued settlement choices. */
+  choices: { suit: ColorSuit | Grand, points: number }[]
+};
 
 export type ChooseSkatContext = EvaluationContext & {
   phase: 'pickup',
@@ -113,6 +123,9 @@ export interface Strategy {
    * Do not declare Hand; the engine tracks it from the pickup decision.
    */
   chooseDeclaration(context: ChooseDeclarationContext, hand: Card[]): DeclarationDecision;
+
+  /** Required when an overbid Null declaration reaches loss settlement. */
+  chooseLossGame?(context: ChooseLossGameContext, hand: Card[]): LossGameDecision;
 
   /** Decide whether pickup improves the prospective game, without seeing the skat. */
   chooseSkat(context: ChooseSkatContext, hand: Card[]): SkatDecision;

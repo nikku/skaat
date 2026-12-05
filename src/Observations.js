@@ -59,6 +59,9 @@ export default function createObservations(players, action, actor, args, before,
       break;
 
     case 'give-up':
+      if (!before.game.suit && after.game.suit) {
+        observations.push({ type: 'declare', actor, game: observedGame(after) });
+      }
       observations.push({ type: action, actor });
       break;
     }

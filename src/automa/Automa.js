@@ -8,6 +8,8 @@
  */
 
 import DefaultStrategy from './DefaultStrategy.js';
+import { ColorSuits, Grand } from '../Constants.js';
+import { calculateResults } from '../Results.js';
 
 /**
  * Create a reusable bot, optionally with an initial seat and strategy.
@@ -33,6 +35,27 @@ export default function Automa(options = {}) {
   this.next = (game, step) => {
 
     switch (step) {
+    case 'ask-loss-game': {
+      if (!strategy.chooseLossGame) {
+        throw new Error('strategy must implement chooseLossGame to settle an overbid Null');
+      }
+
+      // Only after irrevocable game loss: reveal settlement values, not hidden
+      // skat information during bidding, pickup, declaration, or card play.
+      const suits = /** @type {(import('../types').ColorSuit | import('../types').Grand)[]} */ ([ ...ColorSuits, Grand ]);
+      const choices = suits.map(suit => ({
+        suit,
+        points: calculateResults([ 0, 1, 2 ], { ...game.state, nullSettlement: suit }).points[player][0][1]
+      }));
+
+      return strategy.chooseLossGame({
+        player,
+        bid: game.state.bidding.bid,
+        phase: 'settle-loss',
+        choices
+      }, game.state.hands[player]);
+    }
+
     case 'ask-pick-skat': {
       return strategy.chooseSkat({
         ...skatContext(game, player),
