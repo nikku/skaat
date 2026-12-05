@@ -1291,6 +1291,154 @@ describe('Game', function() {
 
   describe('surrender', function() {
 
+    describe('before play', function() {
+
+      it('should allow immediate post-auction concession with an explicit game', function() {
+        const game = settlementAuction(59);
+
+        const transition = game.next('give-up', 0, { suit: Hearts });
+
+        expect(transition.request).to.eql([ 'end', null ]);
+        expect(game.getResult()).to.eql({
+          player: 0,
+          outcome: 'loss',
+          reason: [ 0, 'give-up' ],
+          points: [ [ [ 'points', -120 ] ], [], [] ]
+        });
+        expect(game.state.game.modifiers & Hand).to.equal(Hand);
+        expect(game.state.tricks).to.eql([]);
+        expect(transition.observations.filter(([ , player ]) => player === 0)
+          .map(([ observation ]) => observation.type)).to.eql([ 'declare', 'give-up', 'end' ]);
+      });
+
+
+      it('should require a loss-valuation game rather than erase the bid', function() {
+        const game = settlementAuction(59);
+        const before = game.state;
+
+        expect(() => game.next('give-up', 0)).to.throw('requires a game for loss valuation');
+        expect(game.state).to.equal(before);
+      });
+
+
+      it('should value an immediate concession after pickup simply, not Schwarz', function() {
+        const game = settlementAuction(18);
+        game.next('pick-skat', 0);
+        game.next('put-skat', 0, [ '♥7', '♦7' ]);
+
+        expect(game.next('give-up', 0, { suit: Clubs }).request).to.eql([ 'end', null ]);
+        expect(game.getResult().points).to.eql([ [ [ 'points', -48 ] ], [], [] ]);
+      });
+
+
+      it('should retain the actual matador obligation on immediate concession', function() {
+        const game = settlementAuction(18);
+        game.next('pick-skat', 0);
+        game.next('put-skat', 0, [ '♥7', '♦7' ]);
+
+        // Clubs with one is cheap; Grand with one still loses 96, not twice the bid.
+        game.next('give-up', 0, { suit: Grand });
+
+        expect(game.getResult().points).to.eql([ [ [ 'points', -96 ] ], [], [] ]);
+      });
+
+
+      it('should allow concession of a playable Null without playing cards', function() {
+        const game = settlementAuction(23);
+        game.next('pick-skat', 0);
+        game.next('put-skat', 0, [ '♥7', '♦7' ]);
+
+        expect(game.next('give-up', 0, { suit: Null }).request).to.eql([ 'end', null ]);
+        expect(game.getResult().points).to.eql([ [ [ 'points', -46 ] ], [], [] ]);
+      });
+
+
+      for (const { modifiers, points } of [
+        { modifiers: Schneider, points: -100 },
+        { modifiers: Schwarz, points: -140 }
+      ]) {
+
+        it(`should retain announced Hand levels when immediately conceding (${modifiers})`, function() {
+          const game = settlementAuction(18);
+
+          game.next('give-up', 0, { suit: Hearts, modifiers });
+
+          expect(game.getResult().points).to.eql([ [ [ 'points', points ] ], [], [] ]);
+        });
+      }
+    });
+
+
+    describe('overbid Null settlement', function() {
+
+      for (const { bid, modifiers, hand } of [
+        { bid: 59, modifiers: NoModifiers, hand: false },
+        { bid: 36, modifiers: NoModifiers, hand: true },
+        { bid: 48, modifiers: Overt, hand: false },
+        { bid: 60, modifiers: Overt, hand: true }
+      ]) {
+
+        it(`should lock an overbid Null declaration at ${bid} into loss settlement (Hand=${hand})`, function() {
+          const game = settlementAuction(bid);
+          if (hand) {
+            game.next('pass-skat', 0);
+          } else {
+            game.next('pick-skat', 0);
+            game.next('put-skat', 0, [ '♥7', '♦7' ]);
+          }
+
+          const declared = game.next('declare', 0, { suit: Null, modifiers });
+
+          expect(declared.request).to.eql([ 'ask-loss-game', 0 ]);
+          expect(declared.observations.filter(([ , player ]) => player === 0)
+            .map(([ observation ]) => observation.type)).to.eql([ 'declare' ]);
+          expect(game.state.game.suit).to.equal(Null);
+          const before = game.state;
+          for (const action of [ 'declare', 'pick-skat', 'put-skat', 'play-card' ]) {
+            expect(() => game.next(action, 0, { suit: Grand })).to.throw('no transition ask-loss-game');
+            expect(game.state).to.equal(before);
+          }
+          expect(() => game.next('give-up', 1, { suit: Hearts })).to.throw('unexpected actor');
+          expect(() => game.next('give-up', 0, { suit: Null })).to.throw('requires a Suit/Grand settlement choice');
+          expect(game.state).to.equal(before);
+
+          const settled = game.next('give-up', 0, { suit: Hearts });
+          expect(settled.request).to.eql([ 'end', null ]);
+          expect(game.getResult()).to.include({ outcome: 'loss', settlementSuit: Hearts });
+          expect(game.getResult().points).to.eql([ [ [ 'points', -2 * Math.ceil(bid / 10) * 10 ] ], [], [] ]);
+          expect(game.state.game.suit).to.equal(Null);
+          expect(game.state.tricks).to.eql([]);
+          expect(settled.observations.filter(([ , player ]) => player === 0)
+            .map(([ observation ]) => observation.type)).to.eql([ 'give-up', 'end' ]);
+        });
+      }
+
+
+      it('should preserve the declarer choice instead of silently choosing a cheaper loss', function() {
+        const game = settlementAuction(59);
+        game.next('pick-skat', 0);
+        game.next('put-skat', 0, [ '♥7', '♦7' ]);
+        game.next('declare', 0, { suit: Null });
+
+        game.next('give-up', 0, { suit: Grand });
+
+        expect(game.getResult().points).to.eql([ [ [ 'points', -144 ] ], [], [] ]);
+        expect(game.getResult().settlementSuit).to.equal(Grand);
+      });
+
+
+      it('should also lock immediate concession of an unplayable Null into settlement', function() {
+        const game = settlementAuction(59);
+        game.next('pick-skat', 0);
+        game.next('put-skat', 0, [ '♥7', '♦7' ]);
+
+        expect(game.next('give-up', 0, { suit: Null }).request).to.eql([ 'ask-loss-game', 0 ]);
+        expect(game.next('give-up', 0, { suit: Hearts }).request).to.eql([ 'end', null ]);
+        expect(game.getResult().points).to.eql([ [ [ 'points', -120 ] ], [], [] ]);
+      });
+    });
+
+
     for (const { name, suit } of [
       { name: 'Null', suit: Null },
       { name: 'Grand', suit: Grand },
@@ -1471,12 +1619,26 @@ describe('Game', function() {
 
 // helpers ////////////////
 
-function wonAuction() {
+function wonAuction(bid = 24) {
   const game = new Game();
   game.next('start');
   game.next('pass', 2);
-  game.next('bid', 0, 24);
+  game.next('bid', 0, bid);
   game.next('pass', 1);
+  return game;
+}
+
+function settlementAuction(bid) {
+  const game = wonAuction(bid);
+  const hand = /** @type {import('../src/types').Card[]} */ ([
+    '♣J', '♣A', '♣10', '♣K', '♣Q', '♣9', '♣8', '♣7', '♦9', '♦8'
+  ]);
+  const skat = /** @type {import('../src/types').Card[]} */ ([ '♥7', '♦7' ]);
+  const remaining = AllCards.filter(card => !hand.includes(card) && !skat.includes(card));
+  game.state.hands = [ hand, remaining.slice(0, 10), remaining.slice(10) ];
+  game.state.skat = skat;
+  game.state.initialHands = game.state.hands.map(hand => hand.slice());
+  game.state.initialSkat = skat.slice();
   return game;
 }
 

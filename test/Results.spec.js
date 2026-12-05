@@ -93,6 +93,122 @@ describe('Results', function() {
         }
 
 
+        describe('overbidding', function() {
+
+          for (const { modifiers, value } of [
+            { modifiers: NoModifiers, value: 23 },
+            { modifiers: Hand, value: 35 },
+            { modifiers: Overt, value: 46 },
+            { modifiers: Hand | Overt, value: 59 }
+          ]) {
+
+            it(`should allow Null value ${value} at the exact bid boundary`, function() {
+              const state = declarerState(Null, [], modifiers);
+              state.bidding = { bid: value };
+
+              expect(calculateResults([ 0, 1, 2 ], state).outcome).to.equal(Win);
+            });
+
+
+            it(`should require a settlement choice above Null value ${value}`, function() {
+              const state = declarerState(Null, [], modifiers);
+              state.bidding = { bid: value + 1 };
+
+              expect(() => calculateResults([ 0, 1, 2 ], state))
+                .to.throw('overbid Null requires a Suit/Grand settlement choice');
+            });
+          }
+
+
+          /** @type {{ suit: import('../src/types').ColorSuit | import('../src/types').Grand, points: number }[]} */
+          const settlements = [
+            { suit: Diamonds, points: -126 },
+            { suit: Hearts, points: -120 },
+            { suit: Spades, points: -132 },
+            { suit: Clubs, points: -120 },
+            { suit: Grand, points: -144 }
+          ];
+
+          for (const { suit, points } of settlements) {
+
+            it(`should settle completed ordinary Null at bid 59 as the chosen ${suit} loss`, function() {
+              const state = overbidNullState(NoModifiers, 59, suit);
+              const before = JSON.stringify(state);
+
+              expect(calculateResults([ 0, 1, 2 ], state)).to.eql({
+                outcome: Loss,
+                player: 1,
+                settlementSuit: suit,
+                points: [ [], [ [ 'points', points ] ], [] ]
+              });
+              expect(JSON.stringify(state)).to.equal(before);
+            });
+          }
+
+
+          it('should reproduce the official Null-at-24 / one-matador Clubs ruling', function() {
+            const state = overbidNullState(NoModifiers, 24, Clubs);
+
+            expect(calculateResults([ 0, 1, 2 ], state).points).to.eql([ [], [ [ 'points', -48 ] ], [] ]);
+          });
+
+
+          it('should consider the skat when counting substitute-game matadors', function() {
+            const state = overbidNullState(NoModifiers, 24, Clubs);
+            const index = state.initialHands[1].indexOf('♦8');
+            state.initialHands[1][index] = state.initialHands[0].splice(state.initialHands[0].indexOf('♠J'), 1)[0];
+            state.initialHands[0].push('♦8');
+
+            // Clubs Jack in the skat completes two matadors, despite no remaining hand cards.
+            state.initialSkat = [ '♣J', '♦7' ];
+            state.initialHands[1][state.initialHands[1].indexOf('♣J')] = '♥7';
+
+            expect(calculateResults([ 0, 1, 2 ], state).points).to.eql([ [], [ [ 'points', -72 ] ], [] ]);
+          });
+
+
+          it('should not carry Null Hand/Ouvert levels into the basic substitute game', function() {
+            const state = overbidNullState(Hand | Overt, 60, Grand);
+
+            expect(calculateResults([ 0, 1, 2 ], state).points).to.eql([ [], [ [ 'points', -144 ] ], [] ]);
+          });
+
+          it('should retain a matador-based substitute value higher than the bid without adding Null Hand', function() {
+            const state = overbidNullState(Hand, 36, Diamonds);
+            state.initialHands[1] = [ '♣J', '♠J', '♥J', '♦J', '♣A', '♠A', '♥A', '♦A', '♣7', '♠7' ];
+            const remaining = AllCards.filter(card => !state.initialHands[1].includes(card) && !state.initialSkat.includes(card));
+            state.initialHands[0] = remaining.slice(0, 10);
+            state.initialHands[2] = remaining.slice(10);
+
+            expect(calculateResults([ 0, 1, 2 ], state).points).to.eql([ [], [ [ 'points', -108 ] ], [] ]);
+          });
+
+
+          it('should apply house multipliers after substitute-game loss doubling', function() {
+            const state = overbidNullState(Bock, 59, Hearts);
+
+            expect(calculateResults([ 0, 1, 2 ], state).points).to.eql([ [], [ [ 'points', -960 ] ], [] ]);
+          });
+
+
+          it('should not let an opponent surrender or stored win rescue the overbid Null', function() {
+            const state = overbidNullState(NoModifiers, 59, Hearts);
+            state.result = { outcome: Win, reason: [ 0, 'give-up' ] };
+
+            expect(calculateResults([ 0, 1, 2 ], state)).to.include({ outcome: Loss });
+          });
+
+
+          it('should require original holdings when settling an already played overbid Null', function() {
+            const state = declarerState(Null, []);
+            state.bidding = { bid: 59 };
+            state.nullSettlement = Hearts;
+
+            expect(() => calculateResults([ 0, 1, 2 ], state)).to.throw('requires the original declarer cards and skat');
+          });
+        });
+
+
         describe('doubling modifiers', function() {
 
           for (const { name, modifiers, multiplier } of [
@@ -1182,6 +1298,18 @@ describe('Results', function() {
           });
 
 
+          it('should value a first-trick declarer concession simply, subject to the bid', function() {
+            const state = unfinishedDeclarerState(suit, ALL_TRICK_CARDS, 1);
+            state.bidding = { bid: 2 * value };
+            state.result = { outcome: Loss, reason: [ 1, 'give-up' ] };
+
+            expect(calculateResults([ 0, 1, 2 ], state).points).to.eql([ [], [ [ 'points', -4 * value ] ], [] ]);
+
+            state.bidding.bid = 3 * value + 1;
+            expect(calculateResults([ 0, 1, 2 ], state).points).to.eql([ [], [ [ 'points', -8 * value ] ], [] ]);
+          });
+
+
           it('should honor a declarer surrender despite having enough points to win', function() {
 
             // given
@@ -1321,6 +1449,26 @@ function unfinishedDeclarerState(suit, cards, completedTricks = 0) {
   }
   state.currentTrick = [];
   state.tricks = state.tricksByPlayer.flat();
+  return state;
+}
+
+/**
+ * Completed Null with retained original holdings for substitute-game scoring.
+ *
+ * @param {number} modifiers
+ * @param {number} bid
+ * @param {import('../src/types').ColorSuit | import('../src/types').Grand} suit
+ * @return {Partial<import('../src/types').State>}
+ */
+function overbidNullState(modifiers, bid, suit) {
+  const state = declarerState(Null, [], modifiers, [ '♥7', '♦7' ]);
+  const hand = /** @type {Card[]} */ ([ '♣J', '♣A', '♣10', '♣K', '♣Q', '♣9', '♣8', '♣7', '♦9', '♦8' ]);
+  const remaining = AllCards.filter(card => !hand.includes(card) && !state.skat.includes(card));
+  state.initialHands = [ remaining.slice(0, 10), hand, remaining.slice(10) ];
+  state.initialSkat = state.skat.slice();
+  state.hands = [ [], [], [] ];
+  state.bidding = { bid };
+  state.nullSettlement = suit;
   return state;
 }
 

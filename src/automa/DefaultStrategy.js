@@ -81,6 +81,18 @@ const COLOR_GAME_CARD_VALUES = {
 export default class DefaultStrategy {
 
   /**
+   * Choose the favorable settlement explicitly permitted by the official
+   * decision collection for ISkO 3.6.2. Values come from the engine.
+   *
+   * @param {import('./types').ChooseLossGameContext} context
+   * @return {import('./types').LossGameDecision}
+   */
+  chooseLossGame(context) {
+    const choice = context.choices.reduce((best, choice) => choice.points > best.points ? choice : best);
+    return [ 'give-up', { suit: choice.suit } ];
+  }
+
+  /**
    * @param {ChooseBidContext} context
    * @param {Card[]} hand
    * @return {BidDecision}

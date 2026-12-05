@@ -2,6 +2,8 @@
 
 import {
   AllSuits,
+  ColorSuits,
+  Grand,
   Null,
   Ramsch,
   Schieberamsch,
@@ -20,7 +22,8 @@ import {
 } from './Util.js';
 
 import {
-  calculateResults
+  calculateResults,
+  getNullValue
 } from './Results.js';
 
 
@@ -285,6 +288,8 @@ export default function Game(options, init) {
 
       [ 'ask-pick-skat', 'pick-skat', pickupSkat ],
 
+      [ 'ask-pick-skat', 'give-up', concedeBeforePlay ],
+
       [ 'ask-pick-skat', 'pass-skat', (/** @type {Player} */ player) => {
         if (state.game.suit === Schieberamsch) {
           state = {
@@ -327,97 +332,24 @@ export default function Game(options, init) {
         return completeSkat(player);
       } ],
 
-      [ 'ask-declare', 'declare', (
+      [ 'ask-declare', 'give-up', concedeBeforePlay ],
+
+      [ 'ask-declare', 'declare', declareGame ],
+
+      [ 'ask-loss-game', 'give-up', (
           /** @type {Player} */ player,
-          /** @type { { suit: Suit, modifiers?: number } } */ declaration
+          /** @type {{ suit: import('./types').ColorSuit | import('./types').Grand }} */ settlement
       ) => {
-
-        const {
-          game,
-          hands,
-          skat
-        } = state;
-
-        const {
-          suit
-        } = declaration;
-
-        if (!AllSuits.includes(suit)) {
-          throw new Error(`unknown suit <${suit}>`);
+        if (![ ...ColorSuits, Grand ].includes(settlement?.suit)) {
+          throw new Error('overbid Null requires a Suit/Grand settlement choice');
         }
-
-        if (suit === Ramsch || suit === Schieberamsch) {
-          if (player !== null) {
-            throw new Error(`${suit === Ramsch ? 'Ramsch' : 'Schieberamsch'} requires an all-pass auction`);
-          }
-
-          if (declaration.modifiers) {
-            throw new Error(`illegal modifiers for suit <${suit}>`);
-          }
-
-          state = {
-            ...state,
-            player: null,
-            game: { suit, modifiers: 0 },
-            ...(suit === Schieberamsch ? { skatExchange: { passed: [], completed: [] } } : {})
-          };
-
-          if (suit === Schieberamsch) {
-            return [ 'ask-pick-skat', players[1] ];
-          }
-
-          return 'declared';
-        }
-
-        if (player === null) {
-          throw new Error('declaration requires a player');
-        }
-
-        let declarationModifiers = declaration.modifiers || 0;
-
-        if (declarationModifiers & Hand) {
-          throw new Error('cannot declare Hand');
-        }
-
-        if (suit === Null) {
-          if (declarationModifiers & Schneider) {
-            throw new Error('illegal modifier <Schneider> for suit <Null>');
-          }
-
-          if (declarationModifiers & Schwarz) {
-            throw new Error('illegal modifier <Schwarz> for suit <Null>');
-          }
-        }
-
-        const gameModifiers = game.modifiers || 0;
-
-        // Announced win levels require a Hand game (ISkO 3.5.5).
-        if ((declarationModifiers & (Schneider | Schwarz)) && !(gameModifiers & Hand)) {
-          throw new Error('announcing Schneider or Schwarz requires Hand');
-        }
-
-        // Schwarz implies Schneider
-        if (declarationModifiers & Schwarz) {
-          declarationModifiers = declarationModifiers | Schneider;
-        }
-
-        const matadorsModifier = suit !== Null ? {
-          matadors: getMatadorsModifier([ ...hands[player], ...skat ], suit)
-        } : {};
-
-        const modifiers = declarationModifiers | gameModifiers;
 
         state = {
           ...state,
-          game: {
-            ...game,
-            ...matadorsModifier,
-            modifiers,
-            suit
-          }
+          nullSettlement: settlement.suit
         };
 
-        return 'declared';
+        return 'game-finish';
       } ],
 
       [ 'declared', () => {
@@ -433,6 +365,10 @@ export default function Game(options, init) {
           lastTrick: null,
           tricks: []
         };
+
+        if (state.game.suit === Null && (state.bidding?.bid || 0) > getNullValue(state.game.modifiers)) {
+          return [ 'ask-loss-game', state.player ];
+        }
 
         return [ 'ask-card', players[1] ];
       } ],
@@ -563,6 +499,124 @@ export default function Game(options, init) {
 
 
   // API ///////////////////////
+
+  /**
+   * @param {Player} player
+   * @param {{ suit: Suit, modifiers?: number }} declaration
+   * @return {string | [string, Player | null]}
+   */
+  function declareGame(player, declaration) {
+    const { game, hands, skat } = state;
+    const { suit } = declaration;
+
+    if (!AllSuits.includes(suit)) {
+      throw new Error(`unknown suit <${suit}>`);
+    }
+
+    if (suit === Ramsch || suit === Schieberamsch) {
+      if (player !== null) {
+        throw new Error(`${suit === Ramsch ? 'Ramsch' : 'Schieberamsch'} requires an all-pass auction`);
+      }
+
+      if (declaration.modifiers) {
+        throw new Error(`illegal modifiers for suit <${suit}>`);
+      }
+
+      state = {
+        ...state,
+        player: null,
+        game: { suit, modifiers: 0 },
+        ...(suit === Schieberamsch ? { skatExchange: { passed: [], completed: [] } } : {})
+      };
+
+      return suit === Schieberamsch ? [ 'ask-pick-skat', players[1] ] : 'declared';
+    }
+
+    if (player === null) {
+      throw new Error('declaration requires a player');
+    }
+
+    let declarationModifiers = declaration.modifiers || 0;
+
+    if (declarationModifiers & Hand) {
+      throw new Error('cannot declare Hand');
+    }
+
+    if (suit === Null) {
+      if (declarationModifiers & Schneider) {
+        throw new Error('illegal modifier <Schneider> for suit <Null>');
+      }
+
+      if (declarationModifiers & Schwarz) {
+        throw new Error('illegal modifier <Schwarz> for suit <Null>');
+      }
+    }
+
+    const gameModifiers = game.modifiers || 0;
+
+    // Announced win levels require a Hand game (ISkO 3.5.5).
+    if ((declarationModifiers & (Schneider | Schwarz)) && !(gameModifiers & Hand)) {
+      throw new Error('announcing Schneider or Schwarz requires Hand');
+    }
+
+    // Schwarz implies Schneider
+    if (declarationModifiers & Schwarz) {
+      declarationModifiers = declarationModifiers | Schneider;
+    }
+
+    const matadorsModifier = suit !== Null ? {
+      matadors: getMatadorsModifier([ ...hands[player], ...skat ], suit)
+    } : {};
+
+    state = {
+      ...state,
+      game: {
+        ...game,
+        ...matadorsModifier,
+        modifiers: declarationModifiers | gameModifiers,
+        suit
+      }
+    };
+
+    return 'declared';
+  }
+
+  /**
+   * Declare and concede in one action (ISkO 3.5.1, 3.5.6 and 4.4.1).
+   * A concession still needs a game: it cannot erase the bid or matadors.
+   *
+   * @param {Player} player
+   * @param {{ suit: Suit, modifiers?: number }} declaration
+   * @return {string | [string, Player | null]}
+   */
+  function concedeBeforePlay(player, declaration) {
+    if (player === null || state.game.suit === Schieberamsch) {
+      throw new Error('cannot give up a game without a declarer');
+    }
+    if (!declaration) {
+      throw new Error('give-up before play requires a game for loss valuation');
+    }
+
+    declareGame(player, declaration);
+    state = {
+      ...state,
+      tricksByPlayer: players.map(() => []),
+      tricks: [],
+      currentTrick: [],
+      lastTrick: null
+    };
+
+    if (state.game.suit === Null && (state.bidding?.bid || 0) > getNullValue(state.game.modifiers)) {
+      return [ 'ask-loss-game', player ];
+    }
+
+    state = {
+      ...state,
+      result: { outcome: Loss, reason: [ player, 'give-up' ] }
+    };
+
+    return 'game-finish';
+  }
 
   /**
    * @param {Player} player

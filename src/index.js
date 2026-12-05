@@ -29,6 +29,8 @@ export { Automa, DefaultStrategy } from './automa/index.js';
  * @typedef { import('./automa/types').BidDecision } ImportedBidDecision
  * @typedef { import('./automa/types').AcknowledgeDecision } ImportedAcknowledgeDecision
  * @typedef { import('./automa/types').DeclarationDecision } ImportedDeclarationDecision
+ * @typedef { import('./automa/types').ChooseLossGameContext } ImportedChooseLossGameContext
+ * @typedef { import('./automa/types').LossGameDecision } ImportedLossGameDecision
  * @typedef { import('./automa/types').DropSkatContext } ImportedDropSkatContext
  * @typedef { import('./automa/types').ChooseCardContext } ImportedChooseCardContext
  * @typedef { import('./automa/types').ObserveTrickContext } ImportedObserveTrickContext
@@ -58,6 +60,8 @@ export { Automa, DefaultStrategy } from './automa/index.js';
  * @typedef {ImportedBidDecision} BidDecision
  * @typedef {ImportedAcknowledgeDecision} AcknowledgeDecision
  * @typedef {ImportedDeclarationDecision} DeclarationDecision
+ * @typedef {ImportedChooseLossGameContext} ChooseLossGameContext
+ * @typedef {ImportedLossGameDecision} LossGameDecision
  * @typedef {ImportedDropSkatContext} DropSkatContext
  * @typedef {ImportedChooseCardContext} ChooseCardContext
  * @typedef {ImportedObserveTrickContext} ObserveTrickContext

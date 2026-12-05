@@ -558,6 +558,72 @@ describe('strategy adapter', function() {
   });
 
 
+  describe('loss settlement decisions', function() {
+
+    function overbidGame() {
+      const game = new Game();
+      game.next('start');
+      game.next('pass', 2);
+      game.next('bid', 0, 59);
+      game.next('pass', 1);
+      game.next('pick-skat', 0);
+      game.next('put-skat', 0, game.state.hands[0].slice(0, 2));
+      expect(game.next('declare', 0, { suit: Null }).request).to.eql([ 'ask-loss-game', 0 ]);
+      return game;
+    }
+
+
+    it('should forward an explicit strategy choice using engine-valued loss options', function() {
+      const game = overbidGame();
+      const strategy = createStrategy();
+      let chosenPoints = 0;
+      strategy.chooseLossGame = (context, hand) => {
+        expect(context).to.include({ player: 0, phase: 'settle-loss', bid: 59 });
+        expect(hand).to.equal(game.state.hands[0]);
+        expect(context.choices).to.have.length(5);
+        expect(context.choices.every(choice => choice.points <= -118)).to.equal(true);
+        chosenPoints = context.choices.filter(choice => choice.suit === Clubs)[0].points;
+        return [ 'give-up', { suit: Clubs } ];
+      };
+      const bot = new Automa({ player: 0, strategy });
+      const before = JSON.stringify(game.state);
+
+      const [ action, ...args ] = bot.next(game, 'ask-loss-game');
+
+      expect(JSON.stringify(game.state)).to.equal(before);
+      expect(game.next(action, 0, ...args).request).to.eql([ 'end', null ]);
+      expect(game.getResult().points[0]).to.eql([ [ 'points', chosenPoints ] ]);
+    });
+
+
+    it('should explicitly report a missing hook rather than invent a strategy choice', function() {
+      const game = overbidGame();
+      const bot = new Automa({ player: 0, strategy: createStrategy() });
+
+      expect(() => bot.next(game, 'ask-loss-game')).to.throw('strategy must implement chooseLossGame');
+    });
+
+
+    it('should let the default strategy choose the favorable permitted loss', function() {
+      const game = overbidGame();
+      const strategy = new DefaultStrategy();
+      const chooseLossGame = strategy.chooseLossGame.bind(strategy);
+      let bestPoints;
+      strategy.chooseLossGame = context => {
+        bestPoints = Math.max(...context.choices.map(choice => choice.points));
+        return chooseLossGame(context);
+      };
+      const bot = new Automa({ player: 0, strategy });
+
+      const [ action, ...args ] = bot.next(game, 'ask-loss-game');
+      game.next(action, 0, ...args);
+
+      expect(game.getResult().outcome).to.equal('loss');
+      expect(game.getResult().points[0]).to.eql([ [ 'points', bestPoints ] ]);
+    });
+  });
+
+
   describe('declaration decisions', function() {
 
     it('should forward declaration choices unchanged', function() {

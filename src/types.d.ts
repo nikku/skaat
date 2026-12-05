@@ -74,6 +74,8 @@ export type Result = {
    */
   player: Player | null,
   points: PointsPart[][],
+  /** Suit/Grand chosen to settle an already lost, overbid Null declaration. */
+  settlementSuit?: ColorSuit | Grand,
   reason?: [ Player, string ]
 };
 
@@ -142,6 +144,9 @@ export type State = {
    * Announced game
    */
   game?: Partial<DeclaredGame>;
+
+  /** Declarer's explicit Suit/Grand choice under ISkO 3.6.2. */
+  nullSettlement?: ColorSuit | Grand;
 
   currentTrick: Trick;
   lastTrick: Trick;
