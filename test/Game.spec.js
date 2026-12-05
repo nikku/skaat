@@ -238,6 +238,45 @@ describe('Game', function() {
     });
 
 
+    it('should request acknowledgement from player zero', function() {
+
+      // given
+      const game = new Game();
+      game.next('start');
+      game.state.bidding.acknowledger = 0;
+
+      // when
+      const { request } = game.next('bid', 2, 18);
+
+      // then
+      expect(request).to.eql([ 'ask-ack', 0 ]);
+      expect(game.next('ack', 0).request).to.eql([ 'ask-bid', 2 ]);
+    });
+
+
+    it('should finish the auction when player zero is the remaining leader', function() {
+
+      // given
+      const game = new Game();
+      game.next('start');
+      game.state.bidding = {
+        bidder: 2,
+        acknowledger: 0,
+        participants: [ 0, 2 ],
+        leader: 0,
+        bid: 18
+      };
+
+      // when
+      const { request } = game.next('pass', 2);
+
+      // then
+      expect(request).to.eql([ 'ask-pick-skat', 0 ]);
+      expect(game.state.player).to.equal(0);
+      expect(game.state.bidding).to.eql({ leader: 0, bid: 18 });
+    });
+
+
     it('should retain the winning bid and declarer', function() {
 
       // given
