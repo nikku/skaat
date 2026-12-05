@@ -5,17 +5,16 @@
  * @typedef { (...args: any[]) => StepResult } StepFunction
  * @typedef { [ start: string, next: string, fn: StepFunction ] | [ start: string, fn: StepFunction ] | [ end: string ] } StepDefinition
  * @typedef { { verbose?: boolean; steps: StepDefinition[] } } StateMachineOptions
- * @typedef { { state: string, expectedActor: number } } StateMachineStart
+ * @typedef { { request: [ step: string, actor: number | null ] } } StateMachineInit
  */
 
 /**
  * @param { StateMachineOptions } options
- * @param { StateMachineStart } [start]
+ * @param { StateMachineInit } [init]
  */
-export default function StateMachine(options, start) {
+export default function StateMachine(options, init) {
 
-  let state = start && start.state || 'initial';
-  let expectedActor = start && start.expectedActor || null;
+  let [ state, expectedActor ] = init?.request ?? [ 'initial', null ];
 
   const verbose = options.verbose || false;
 
