@@ -927,6 +927,29 @@ describe('Game', function() {
       });
 
 
+      it('should replace only the acting player’s hand', function() {
+
+        for (const player of [ 1, 2, 0 ]) {
+
+          // given
+          const before = game.state.hands;
+          const snapshot = before.map(hand => hand.slice());
+          const card = validCard(game, player);
+
+          // when
+          game.next('play-card', player, card);
+
+          // then
+          expect(game.state.hands[player]).to.eql(before[player].filter(c => c !== card));
+          expect(game.state.hands[player]).not.to.equal(before[player]);
+          for (const other of [ 0, 1, 2 ].filter(p => p !== player)) {
+            expect(game.state.hands[other]).to.equal(before[other]);
+          }
+          expect(before).to.eql(snapshot);
+        }
+      });
+
+
       it('should request cards in player order until the trick is complete', function() {
 
         // given

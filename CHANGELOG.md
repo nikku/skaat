@@ -23,6 +23,7 @@ ___Note:__ Yet to be released changes appear here._
 * `FIX`: correct Ramsch skat assignment, tied losses, Jungfrau and Durchmarsch
 * `FIX`: reject invalid or duplicate skat discards without changing state
 * `FIX`: prevent bots from discarding the same card twice when putting the skat
+* `FIX`: update only the card owner's hand after play ([#8](https://github.com/nikku/skaat/pull/8))
 * `FIX`: include the expected actor in invalid-turn errors
 * `FIX`: include nested type declarations in the distribution
 
