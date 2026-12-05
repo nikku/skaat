@@ -15,6 +15,7 @@ ___Note:__ Yet to be released changes appear here._
 * `FIX`: require Hand for announcing win levels (Schneider, Schwarz) ([#5](https://github.com/nikku/skaat/pull/5))
 * `FIX`: apply Contra, Re and Bock multipliers without counting partial modifier masks
 * `FIX`: preserve Null surrender outcomes
+* `FIX`: count overbids as lost Suit/Grand games ([#6](https://github.com/nikku/skaat/pull/6))
 * `FIX`: include skat points in suit and Grand results
 * `FIX`: score Schneider at the 90-point and 30-point boundaries
 * `FIX`: determine Schwarz from tricks rather than card points
