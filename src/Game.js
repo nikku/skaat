@@ -117,7 +117,7 @@ export default function Game(options, init) {
           acknowledger
         } = bidding;
 
-        if (Math.floor(playerBid) !== playerBid) {
+        if (!Number.isInteger(playerBid)) {
           throw new Error(`expected integral bid, found ${playerBid}`);
         }
 
