@@ -12,6 +12,7 @@ ___Note:__ Yet to be released changes appear here._
 * `FEAT`: support Ramsch and Schieberamsch, including Jungfrau and Durchmarsch
 * `FEAT`: separate skat pickup from declaration
 * `FEAT`: return addressed, player-visible observation snapshots from the core
+* `FIX`: require Hand for announcing win levels (Schneider, Schwarz) ([#5](https://github.com/nikku/skaat/pull/5))
 * `FIX`: apply Contra, Re and Bock multipliers without counting partial modifier masks
 * `FIX`: preserve Null surrender outcomes
 * `FIX`: include skat points in suit and Grand results
