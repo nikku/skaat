@@ -200,6 +200,163 @@ describe('Results', function() {
           });
 
 
+          describe('overbidding', function() {
+
+            for (const { context, cards, outcome } of [
+              { context: 'a point win', cards: () => SIXTY_ONE_POINTS, outcome: Win },
+              { context: 'a point loss', cards: () => SIXTY_POINTS, outcome: Loss }
+            ]) {
+
+              it(`should preserve ${context} when the bid is below the game value`, function() {
+
+                // given
+                const state = declarerState(suit, cards());
+                state.game.matadors = 2;
+                state.bidding = { bid: 2 * value };
+
+                // when
+                const result = calculateResults([ 0, 1, 2 ], state);
+
+                // then
+                expect(result.outcome).to.equal(outcome);
+                expect(result.points).to.eql([ [], [ [ 'points', (outcome === Win ? 3 : -6) * value ] ], [] ]);
+              });
+
+
+              it(`should preserve ${context} at the exact bid boundary`, function() {
+
+                // given
+                const state = declarerState(suit, cards());
+                state.bidding = { bid: 2 * value };
+
+                // when
+                const result = calculateResults([ 0, 1, 2 ], state);
+
+                // then
+                expect(result.outcome).to.equal(outcome);
+                expect(result.points).to.eql([ [], [ [ 'points', (outcome === Win ? 2 : -4) * value ] ], [] ]);
+              });
+
+
+              it(`should settle an overbid after ${context} at the next base-value multiple`, function() {
+
+                // given
+                const state = declarerState(suit, cards());
+                state.bidding = { bid: 2 * value + 1 };
+                const before = JSON.stringify(state);
+
+                // when
+                const result = calculateResults([ 0, 1, 2 ], state);
+
+                // then
+                expect(result.outcome).to.equal(Loss);
+                expect(result.points).to.eql([ [], [ [ 'points', -6 * value ] ], [] ]);
+                expect(JSON.stringify(state)).to.equal(before);
+              });
+            }
+
+
+            it('should cover a bid several multiples above the game value', function() {
+
+              // given
+              const state = declarerState(suit, SIXTY_ONE_POINTS);
+              state.bidding = { bid: 5 * value };
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result.outcome).to.equal(Loss);
+              expect(result.points).to.eql([ [], [ [ 'points', -10 * value ] ], [] ]);
+            });
+
+
+            it('should allow achieved Schneider to cover the bid', function() {
+
+              // given
+              const state = declarerState(suit, NINETY_POINTS);
+              state.bidding = { bid: 3 * value };
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result.outcome).to.equal(Win);
+              expect(result.points).to.eql([ [], [ [ 'points', 3 * value ] ], [] ]);
+            });
+
+
+            it('should retain a higher played loss value rather than replace it with the bid', function() {
+
+              // given
+              const state = declarerState(suit, []);
+              state.bidding = { bid: 3 * value };
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result.points).to.eql([ [], [ [ 'points', -8 * value ] ], [] ]);
+            });
+
+
+            it('should settle an overbid Hand game using the final matador count', function() {
+
+              // given
+              // Hand and skat points do not rescue a bid based on more matadors.
+              const state = declarerState(suit, FIFTY_NINE_POINTS, Hand, [ '♠J', '♦7' ]);
+              state.game.matadors = 1;
+              state.bidding = { bid: 3 * value + 1 };
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result.outcome).to.equal(Loss);
+              expect(result.points).to.eql([ [], [ [ 'points', -8 * value ] ], [] ]);
+            });
+
+
+            for (const { modifiers, multiplier } of [
+              { modifiers: Contra, multiplier: 2 },
+              { modifiers: Re, multiplier: 4 },
+              { modifiers: Bock, multiplier: 8 }
+            ]) {
+
+              it(`should apply house multiplier ${multiplier} only after overbid settlement`, function() {
+
+                // given
+                const state = declarerState(suit, SIXTY_ONE_POINTS, modifiers);
+                state.bidding = { bid: 2 * value + 1 };
+
+                // when
+                const result = calculateResults([ 0, 1, 2 ], state);
+
+                // then
+                expect(result.outcome).to.equal(Loss);
+                expect(result.points).to.eql([ [], [ [ 'points', -6 * value * multiplier ] ], [] ]);
+              });
+            }
+
+
+            it('should not let an opponent surrender rescue a theoretically impossible bid', function() {
+
+              // given
+              const state = unfinishedDeclarerState(suit, ALL_TRICK_CARDS);
+              state.bidding = { bid: 4 * value + 1 };
+              state.result = { outcome: Win, reason: [ 0, 'give-up' ] };
+
+              // when
+              const result = calculateResults([ 0, 1, 2 ], state);
+
+              // then
+              expect(result.outcome).to.equal(Loss);
+              expect(result.points).to.eql([ [], [ [ 'points', -10 * value ] ], [] ]);
+              expect(result.reason).to.eql([ 0, 'give-up' ]);
+            });
+          });
+
+
           describe('matadors', function() {
 
             for (const matadors of [ 2, 4 ]) {
