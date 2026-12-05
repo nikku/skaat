@@ -197,7 +197,7 @@ function calculateSuitResults(players, state) {
     remainingCards.reduce(sumCards, 0) +
     state.skat.reduce(sumCards, 0);
 
-  const outcome = result.outcome || (
+  const playedOutcome = result.outcome || (
     modifiers & Schwarz && trickCount !== 10 ? Loss : (
       modifiers & Schneider && tricksValue < 90 ? Loss : (
         tricksValue <= 60 ? Loss : Win
@@ -217,9 +217,15 @@ function calculateSuitResults(players, state) {
     (tricksValue <= 30 || tricksValue >= 90 ? 1 : 0)
   );
 
+  // ISkO 3.6.1 and 3.6.3: an overbid loses at a multiple of the
+  // declared game's base value covering the bid, before loss doubling.
+  const bid = state.bidding?.bid || 0;
+  const gameValue = basePoints * gameModifier;
+  const outcome = gameValue < bid ? Loss : playedOutcome;
+  const settlementValue = Math.max(gameValue, Math.ceil(bid / basePoints) * basePoints);
+
   const points = (
-    basePoints *
-    gameModifier *
+    settlementValue *
     (outcome === Win ? 1 : -2) *
     ((modifiers & Contra) === Contra ? 2 : 1) *
     ((modifiers & Re) === Re ? 2 : 1) *
