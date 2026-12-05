@@ -59,6 +59,39 @@ describe('default strategy', function() {
         expect(decision).to.eql([ 'bid', 18 ]);
         expect(contexts).to.eql([ { player: 0, phase: 'bid', bid: null } ]);
       });
+
+
+      for (const [ bid, next ] of [ [ 44, 45 ], [ 50, 54 ], [ 55, 59 ], [ 216, 240 ], [ 240, 264 ] ]) {
+
+        it(`should offer the next game value after <${bid}>`, function() {
+
+          // given
+          strategy.evaluateHand = () => ({ suit: Clubs, modifiers: NoModifiers, value: 264 });
+
+          // then
+          expect(strategy.chooseBid({ player: 0, phase: 'bid', bid }, hand)).to.eql([ 'bid', next ]);
+        });
+      }
+
+
+      it('should pass when the next valid bid exceeds the hand evaluation', function() {
+
+        // given
+        strategy.evaluateHand = () => ({ suit: Clubs, modifiers: NoModifiers, value: 52 });
+
+        // then
+        expect(strategy.chooseBid({ player: 0, phase: 'bid', bid: 50 }, hand)).to.eql([ 'pass' ]);
+      });
+
+
+      it('should pass after the maximum game value', function() {
+
+        // given
+        strategy.evaluateHand = () => ({ suit: Clubs, modifiers: NoModifiers, value: 1000 });
+
+        // then
+        expect(strategy.chooseBid({ player: 0, phase: 'bid', bid: 264 }, hand)).to.eql([ 'pass' ]);
+      });
     });
 
 

@@ -41,10 +41,9 @@ import {
   Hearts,
   Diamonds,
   Grand,
-  Schieberamsch
+  Schieberamsch,
+  BidValues
 } from '../Constants.js';
-
-const BIDS = [ 18, 20, 22, 23, 24, 27, 30, 33, 35, 36, 40, 44, 46, 48, 50 ];
 
 /**
  * @type { Record<import('../types').Picture, number> }
@@ -88,9 +87,9 @@ export default class DefaultStrategy {
   chooseBid(context, hand) {
     const evaluation = this.evaluateHand(context, hand);
     const bid = context.bid || 17;
-    const nextBid = BIDS.find(value => value > bid) || (bid + 5);
+    const nextBid = BidValues.find(value => value > bid);
 
-    return evaluation.value >= nextBid ? [ 'bid', nextBid ] : [ 'pass' ];
+    return nextBid !== undefined && evaluation.value >= nextBid ? [ 'bid', nextBid ] : [ 'pass' ];
   }
 
   /**
