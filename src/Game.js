@@ -391,6 +391,11 @@ export default function Game(options, init) {
 
         const gameModifiers = game.modifiers || 0;
 
+        // Announced win levels require a Hand game (ISkO 3.5.5).
+        if ((declarationModifiers & (Schneider | Schwarz)) && !(gameModifiers & Hand)) {
+          throw new Error('announcing Schneider or Schwarz requires Hand');
+        }
+
         // Schwarz implies Schneider
         if (declarationModifiers & Schwarz) {
           declarationModifiers = declarationModifiers | Schneider;
