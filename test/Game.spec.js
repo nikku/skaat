@@ -819,6 +819,90 @@ describe('Game', function() {
 
   describe('declaration', function() {
 
+    describe('overbid Null', function() {
+
+      const hand = [ '♣J', '♣7', '♣8', '♣9', '♠7', '♠8', '♠9', '♥7', '♥8', '♥9' ];
+      const skat = [ '♦7', '♦8' ];
+
+      for (const { name, modifiers, value, overbid, loss } of [
+        { name: 'Null', modifiers: NoModifiers, value: 23, overbid: 24, loss: 48 },
+        { name: 'Null Hand', modifiers: Hand, value: 35, overbid: 36, loss: 72 },
+        { name: 'Null Overt', modifiers: Overt, value: 46, overbid: 48, loss: 96 },
+        { name: 'Null Hand Overt', modifiers: Hand | Overt, value: 59, overbid: 60, loss: 120 }
+      ]) {
+
+        it(`should start ${name} at its fixed value`, function() {
+
+          // given
+          const game = nullDeclarationGame(hand, skat, value, modifiers & Hand);
+
+          // when
+          const { request } = game.next('declare', 1, { suit: Null, modifiers: modifiers & Overt });
+
+          // then
+          expect(request).to.eql([ 'ask-card', 1 ]);
+          expect(game.getResult()).not.to.exist;
+        });
+
+
+        it(`should finish overbid ${name} without requesting card play`, function() {
+
+          // given
+          const game = nullDeclarationGame(hand, skat, overbid, modifiers & Hand);
+
+          // when
+          const { request, observations } = game.next('declare', 1, {
+            suit: Null, modifiers: modifiers & Overt
+          });
+
+          // then
+          expect(request).to.eql([ 'end', null ]);
+          expect(game.state.tricks).not.to.exist;
+          expect(game.state.tricksByPlayer).not.to.exist;
+          expect(game.state.currentTrick).not.to.exist;
+          expect(game.getResult()).to.eql({
+            outcome: 'loss',
+            reason: [ 1, 'overbid' ],
+            player: 1,
+            points: [ [], [ [ 'points', -loss ] ], [] ]
+          });
+          const endObservations = observations.filter(([ observation ]) => observation.type === 'end');
+          expect(endObservations).to.have.length(3);
+          for (const [ observation ] of endObservations) {
+            expect(observation).to.eql({ type: 'end', result: game.getResult() });
+          }
+          expect(() => game.next('declare', 1, { suit: Clubs })).to.throw('no transitions from <end>');
+          expect(() => game.next('play-card', 1, hand[0])).to.throw('no transitions from <end>');
+        });
+      }
+
+
+      for (const { hiddenSkat, loss } of [
+        { hiddenSkat: [ '♦7', '♦8' ], loss: 90 },
+        { hiddenSkat: [ '♣J', '♦7' ], loss: 72 }
+      ]) {
+
+        it(`should use the actual hidden skat when settling Null Hand at 36 for ${loss}`, function() {
+
+          // given
+          const cards = [
+            '♣A', '♣10', '♣K', '♠A', '♠10', '♠K', '♥A', '♥10', '♦A', '♦10'
+          ];
+          const game = nullDeclarationGame(cards, hiddenSkat, 36, Hand);
+
+          // when
+          const { request } = game.next('declare', 1, { suit: Null });
+
+          // then
+          expect(request).to.eql([ 'end', null ]);
+          expect(game.getResult().points).to.eql([ [], [ [ 'points', -loss ] ], [] ]);
+          expect(game.state.hands[1]).to.eql(cards);
+          expect(game.state.skat).to.eql(hiddenSkat);
+        });
+      }
+    });
+
+
     describe('announced win levels', function() {
 
       for (const suit of [ Clubs, Spades, Hearts, Diamonds, Grand ]) {
@@ -1722,6 +1806,22 @@ describe('Game', function() {
 
 
 // helpers ////////////////
+
+function nullDeclarationGame(hand, skat, bid, modifiers = NoModifiers) {
+  const remaining = AllCards.filter(card => !hand.includes(card) && !skat.includes(card));
+
+  return new Game({}, {
+    state: {
+      hands: [ remaining.slice(0, 10), hand.slice(), remaining.slice(10) ],
+      skat: skat.slice(),
+      player: 1,
+      game: { modifiers },
+      bidding: { bid, leader: 1 }
+    },
+    request: [ 'ask-declare', 1 ]
+  });
+}
+
 
 function wonAuction() {
   const game = new Game();

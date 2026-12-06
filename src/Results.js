@@ -20,16 +20,79 @@ import {
 
 import {
   getCardValue,
-  getTrickWinner
+  getTrickWinner,
+  getMatadorsModifier
 } from './Util.js';
 
 /**
+ * @typedef { import('./types').DeclaredGame } DeclaredGame
+ * @typedef { import('./types').State } State
  * @typedef { import('./types').Player } Player
  * @typedef { import('./types').Card } Card
- * @typedef { import('./types').State } State
  * @typedef { import('./types').Result } Result
  * @typedef { import('./types').Trick } Trick
+ * @typedef { import('./types').Suit } Suit
  */
+
+const GAME_VALUES = {
+  [ Clubs ]: 12,
+  [ Spades ]: 11,
+  [ Hearts ]: 10,
+  [ Diamonds ]: 9,
+  [ Grand ]: 24
+};
+
+const NULL_VALUES = {
+  [ 0 ]: 23,
+  [ Hand ]: 35,
+  [ Overt ]: 46,
+  [ Hand | Overt ]: 59
+};
+
+/**
+ * Whether the bid exceeds the declared Null game's fixed value.
+ *
+ * @param {Partial<DeclaredGame>} game
+ * @param {number} bid
+ *
+ * @return {boolean}
+ */
+export function isNullOverbid(game, bid = 0) {
+  if (game?.suit !== Null) {
+    return false;
+  }
+
+  return bid > getNullValue(game);
+}
+
+/**
+ * @param {Partial<DeclaredGame>} game
+ * @return {number}
+ */
+function getNullValue(game) {
+  return NULL_VALUES[game.modifiers & (Hand | Overt)];
+}
+
+/**
+ * Cheapest permitted Suit/Grand value, before loss doubling and multipliers.
+ *
+ * @param {Card[]} cards
+ * @param {number} bid
+ * @return {number}
+ */
+function getDefaultLossValue(cards, bid) {
+  if (cards.length !== 12 || new Set(cards).size !== 12) {
+    throw new Error('overbid Null requires all declarer cards and the skat');
+  }
+
+  const values = Object.entries(GAME_VALUES).map(([ suit, baseValue ]) => {
+    const matadors = getMatadorsModifier(cards, /** @type {Suit} */ (suit));
+    const bidMultiplier = Math.ceil(bid / baseValue);
+    return baseValue * Math.max(matadors + 1, bidMultiplier);
+  });
+
+  return Math.min(...values);
+}
 
 /**
  * Sum value of cards.
@@ -121,23 +184,18 @@ function calculateNullResults(players, state) {
     modifiers
   } = game;
 
-  let {
+  const {
     result = {}
   } = state;
 
   const outcome = result.outcome || (tricksByPlayer[player].length === 0 ? Win : Loss);
-
-  const modifierMap = {
-    [ 0 ]: 23,
-    [ Hand ]: 35,
-    [ Overt ]: 46,
-    [ Hand | Overt ]: 59
-  };
-
-  const basePoints = modifierMap[modifiers & (Hand | Overt)];
+  const overbid = result.reason?.[1] === 'overbid';
+  const gameValue = overbid
+    ? getDefaultLossValue([ ...state.hands[player], ...state.skat ], state.bidding.bid)
+    : getNullValue(game);
 
   const points = (
-    (basePoints) *
+    gameValue *
     (outcome === Win && 1 || -2) *
     ((modifiers & Contra) === Contra ? 2 : 1) *
     ((modifiers & Re) === Re ? 2 : 1) *
@@ -178,14 +236,6 @@ function calculateSuitResults(players, state) {
     result = {}
   } = state;
 
-  const valueMap = {
-    [ Clubs ]: 12,
-    [ Spades ]: 11,
-    [ Hearts ]: 10,
-    [ Diamonds ]: 9,
-    [ Grand ]: 24
-  };
-
   const playerTricks = tricksByPlayer[player];
   const opponentGaveUp = result.reason?.[1] === 'give-up' && result.reason[0] !== player;
   const remainingCards = opponentGaveUp ? [
@@ -205,7 +255,7 @@ function calculateSuitResults(players, state) {
     )
   );
 
-  const basePoints = valueMap[suit];
+  const basePoints = GAME_VALUES[suit];
   const gameModifier = (
     matadors +
     1 +

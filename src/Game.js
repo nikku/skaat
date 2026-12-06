@@ -19,7 +19,8 @@ import {
 } from './Util.js';
 
 import {
-  calculateResults
+  calculateResults,
+  isNullOverbid
 } from './Results.js';
 
 
@@ -423,6 +424,18 @@ export default function Game(options, init) {
       } ],
 
       [ 'declared', () => {
+        if (isNullOverbid(state.game, state.bidding.bid)) {
+          state = {
+            ...state,
+            result: {
+              outcome: Loss,
+              reason: [ state.player, 'overbid' ]
+            }
+          };
+
+          return 'game-finish';
+        }
+
         return 'game-start';
       } ],
 
