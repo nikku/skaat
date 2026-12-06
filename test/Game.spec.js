@@ -24,6 +24,84 @@ import {
 
 describe('Game', function() {
 
+  describe('initialization', function() {
+
+    for (const player of [ 0, 1, 2 ]) {
+
+      it(`should continue from the pending request for player <${player}>`, function() {
+
+        // given
+        const original = new Game();
+        let { request } = original.next('start');
+        if (player !== 2) {
+          ({ request } = original.next('pass', 2));
+        }
+        if (player === 1) {
+          ({ request } = original.next('pass', 0));
+        }
+
+        const state = original.state;
+        const game = new Game({}, { state, request });
+
+        // when
+        const wrongActor = () => game.next('bid', (player + 1) % 3, 18);
+
+        // then
+        expect(game.state).to.equal(state);
+        expect(wrongActor).to.throw('unexpected actor');
+        expect(game.state).to.equal(state);
+        expect(game.next('bid', player, 18).request)
+          .to.eql(original.next('bid', player, 18).request);
+        expect(game.state.bidding).to.eql(original.state.bidding);
+      });
+    }
+
+
+    it('should continue an all-pass position with the controller as actor', function() {
+
+      // given
+      const original = new Game();
+      original.next('start');
+      original.next('pass', 2);
+      original.next('pass', 0);
+      const { request } = original.next('pass', 1);
+      const game = new Game({}, { state: original.state, request });
+
+      // then
+      expect(() => game.next('declare', 0, { suit: Ramsch })).to.throw('unexpected actor');
+      expect(game.next('declare', null, { suit: Ramsch }).request).to.eql([ 'ask-card', 1 ]);
+      expect(game.state.player).to.equal(null);
+      expect(game.state.game.suit).to.equal(Ramsch);
+    });
+
+
+    it('should retain the request values supplied at initialization', function() {
+
+      // given
+      const original = new Game();
+      const { request } = original.next('start');
+      const game = new Game({}, { state: original.state, request });
+
+      // when
+      request[0] = 'end';
+      request[1] = 0;
+
+      // then
+      expect(game.next('bid', 2, 18).request).to.eql([ 'ask-ack', 1 ]);
+    });
+
+
+    it('should reject an unknown pending step', function() {
+
+      // when
+      const create = () => new Game({}, { state: {}, request: [ 'unknown', 0 ] });
+
+      // then
+      expect(create).to.throw('state <unknown> required');
+    });
+  });
+
+
   describe('dealing', function() {
 
     it('should deal hands and skat while retaining the initial cards', function() {
