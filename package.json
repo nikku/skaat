@@ -17,7 +17,7 @@
     "game loop"
   ],
   "engines": {
-    "node": ">= 16"
+    "node": ">= 20"
   },
   "scripts": {
     "all": "run-s generate-types lint build test",
