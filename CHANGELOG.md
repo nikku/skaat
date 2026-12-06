@@ -18,6 +18,7 @@ ___Note:__ Yet to be released changes appear here._
 * `FIX`: apply Contra, Re and Bock multipliers without counting partial modifier masks
 * `FIX`: preserve Null surrender outcomes
 * `FIX`: count overbids as lost Suit/Grand games ([#6](https://github.com/nikku/skaat/pull/6))
+* `FIX`: automatically settle overbid Null at the cheapest Suit/Grand loss ([#14](https://github.com/nikku/skaat/pull/14))
 * `FIX`: require increasing, valid Skat bids ([#11](https://github.com/nikku/skaat/pull/11))
 * `FIX`: include skat points in suit and Grand results
 * `FIX`: score Schneider at the 90-point and 30-point boundaries

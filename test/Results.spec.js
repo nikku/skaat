@@ -1,4 +1,4 @@
-import { calculateResults } from '../src/Results.js';
+import { calculateResults, isNullOverbid } from '../src/Results.js';
 import {
   AllCards,
   Clubs,
@@ -36,6 +36,45 @@ const DECLARER_GAMES = [
 
 
 describe('Results', function() {
+
+  describe('#isNullOverbid', function() {
+
+    it('should not classify a game before declaration', function() {
+      expect(isNullOverbid({})).to.be.false;
+    });
+
+
+    /** @type {import('../src/types').Suit[]} */
+    const otherSuits = [ Clubs, Spades, Hearts, Diamonds, Grand, Ramsch, Schieberamsch ];
+
+    for (const suit of otherSuits) {
+
+      it(`should not apply Null checks to <${suit}>`, function() {
+        expect(isNullOverbid({ suit }, 264)).to.be.false;
+      });
+    }
+
+
+    for (const { modifiers, value, overbid } of [
+      { modifiers: NoModifiers, value: 23, overbid: 24 },
+      { modifiers: Hand, value: 35, overbid: 36 },
+      { modifiers: Overt, value: 46, overbid: 48 },
+      { modifiers: Hand | Overt, value: 59, overbid: 60 }
+    ]) {
+
+      it(`should compare the bid with the fixed Null value <${value}> without scoring`, function() {
+
+        // given
+        /** @type {Partial<import('../src/types').DeclaredGame>} */
+        const game = { suit: Null, modifiers };
+
+        // then
+        expect(isNullOverbid(game, value)).to.be.false;
+        expect(isNullOverbid(game, overbid)).to.be.true;
+      });
+    }
+  });
+
 
   describe('#calculateResults', function() {
 
@@ -91,6 +130,172 @@ describe('Results', function() {
             });
           });
         }
+
+
+        describe('overbidding', function() {
+
+          for (const { modifiers, value, overbid, loss } of [
+            { modifiers: NoModifiers, value: 23, overbid: 24, loss: 48 },
+            { modifiers: Hand, value: 35, overbid: 36, loss: 72 },
+            { modifiers: Overt, value: 46, overbid: 48, loss: 96 },
+            { modifiers: Hand | Overt, value: 59, overbid: 60, loss: 120 }
+          ]) {
+
+            it(`should preserve Null value <${value}> at its exact bid boundary`, function() {
+
+              // given
+              const state = declarerState(Null, [], modifiers);
+              state.bidding = { bid: value };
+
+              // then
+              expect(calculateResults([ 0, 1, 2 ], state).points)
+                .to.eql([ [], [ [ 'points', value ] ], [] ]);
+            });
+
+
+            it(`should automatically settle bid <${overbid}> above Null value <${value}>`, function() {
+
+              // given
+              const state = nullOverbidState(overbid, modifiers);
+              const before = JSON.stringify(state);
+
+              // then
+              expect(calculateResults([ 0, 1, 2 ], state)).to.eql({
+                outcome: Loss,
+                reason: [ 1, 'overbid' ],
+                player: 1,
+                points: [ [], [ [ 'points', -loss ] ], [] ]
+              });
+              expect(JSON.stringify(state)).to.equal(before);
+            });
+          }
+
+
+          for (const [ bid, loss ] of [ [ 59, 120 ], [ 63, 126 ], [ 66, 132 ], [ 72, 144 ], [ 264, 528 ] ]) {
+
+            it(`should choose the cheapest permitted loss for bid <${bid}>`, function() {
+
+              // given
+              const state = nullOverbidState(bid);
+
+              // then
+              expect(calculateResults([ 0, 1, 2 ], state).points)
+                .to.eql([ [], [ [ 'points', -loss ] ], [] ]);
+            });
+          }
+
+
+          it('should include suit trumps beyond the four jacks', function() {
+
+            // given
+            /** @type {Card[]} */
+            const hand = [
+              '♣J', '♠J', '♥J', '♦J', '♣A', '♠A', '♥A', '♦A', '♣10', '♠10'
+            ];
+            const state = nullOverbidState(24, NoModifiers, hand, [ '♥10', '♦10' ]);
+
+            // then
+            expect(calculateResults([ 0, 1, 2 ], state).points)
+              .to.eql([ [], [ [ 'points', -126 ] ], [] ]);
+          });
+
+
+          it('should account for an unseen skat jack reducing the matador count', function() {
+
+            // given
+            /** @type {Card[]} */
+            const hand = [
+              '♣A', '♣10', '♣K', '♠A', '♠10', '♠K', '♥A', '♥10', '♦A', '♦10'
+            ];
+            const state = nullOverbidState(36, Hand, hand);
+
+            // then
+            expect(calculateResults([ 0, 1, 2 ], state).points)
+              .to.eql([ [], [ [ 'points', -90 ] ], [] ]);
+
+            // when
+            const withJack = nullOverbidState(36, Hand, hand, [ '♣J', '♦7' ]);
+
+            // then
+            expect(calculateResults([ 0, 1, 2 ], withJack).points)
+              .to.eql([ [], [ [ 'points', -72 ] ], [] ]);
+          });
+
+
+          it('should settle an overbid before play is initialized', function() {
+
+            // given
+            const state = nullOverbidState(59);
+            delete state.tricksByPlayer;
+            delete state.currentTrick;
+
+            // then
+            expect(calculateResults([ 0, 1, 2 ], state).points)
+              .to.eql([ [], [ [ 'points', -120 ] ], [] ]);
+          });
+
+
+          it('should preserve the overbid reason when recalculating the result', function() {
+
+            // given
+            const state = nullOverbidState(59);
+            const result = calculateResults([ 0, 1, 2 ], state);
+            state.result = result;
+
+            // then
+            expect(calculateResults([ 0, 1, 2 ], state)).to.eql(result);
+          });
+
+
+          for (const { name, modifiers, multiplier } of [
+            { name: 'Contra', modifiers: Contra, multiplier: 2 },
+            { name: 'Re', modifiers: Re, multiplier: 4 },
+            { name: 'Bock', modifiers: Bock, multiplier: 8 }
+          ]) {
+
+            it(`should apply ${name} after valuing and doubling the loss`, function() {
+
+              // given
+              const state = nullOverbidState(59, modifiers);
+
+              // then
+              expect(calculateResults([ 0, 1, 2 ], state).points)
+                .to.eql([ [], [ [ 'points', -120 * multiplier ] ], [] ]);
+            });
+          }
+
+
+          for (const recordedWin of [ true, false ]) {
+            const outcome = recordedWin ? Win : Loss;
+
+            it(`should retain normal Null scoring for a recorded surrender ${outcome}`, function() {
+
+              // given
+              const state = nullOverbidState(59);
+              state.result = { outcome, reason: [ 0, 'give-up' ] };
+
+              // then
+              expect(calculateResults([ 0, 1, 2 ], state)).to.eql({
+                outcome,
+                player: 1,
+                reason: [ 0, 'give-up' ],
+                points: [ [], [ [ 'points', recordedWin ? 23 : -46 ] ], [] ]
+              });
+            });
+          }
+
+
+          it('should reject incomplete card information rather than guess the matadors', function() {
+
+            // given
+            const state = nullOverbidState(59);
+            state.hands[1].pop();
+
+            // then
+            expect(() => calculateResults([ 0, 1, 2 ], state))
+              .to.throw('overbid Null requires all declarer cards and the skat');
+          });
+        });
 
 
         describe('doubling modifiers', function() {
@@ -1322,6 +1527,34 @@ function unfinishedDeclarerState(suit, cards, completedTricks = 0) {
   state.currentTrick = [];
   state.tricks = state.tricksByPlayer.flat();
   return state;
+}
+
+/**
+ * An intact Null deal; defaults to one matador for each suit and Grand.
+ *
+ * @param {number} bid
+ * @param {number} modifiers
+ * @param {Card[]} hand
+ * @param {Card[]} skat
+ * @return {Partial<import('../src/types').State>}
+ */
+function nullOverbidState(
+    bid, modifiers = NoModifiers,
+    hand = [ '♣J', '♣7', '♣8', '♣9', '♠7', '♠8', '♠9', '♥7', '♥8', '♥9' ],
+    skat = [ '♦7', '♦8' ]
+) {
+  const remaining = AllCards.filter(card => !hand.includes(card) && !skat.includes(card));
+
+  return {
+    player: 1,
+    game: { suit: Null, modifiers },
+    bidding: { bid },
+    result: { outcome: Loss, reason: [ 1, 'overbid' ] },
+    hands: [ remaining.slice(0, 10), hand.slice(), remaining.slice(10) ],
+    skat: skat.slice(),
+    tricksByPlayer: [ [], [], [] ],
+    currentTrick: []
+  };
 }
 
 
