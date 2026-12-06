@@ -116,7 +116,7 @@ export default function StateMachine(options, start) {
 
     while (result) {
 
-      let [
+      const [
         nextState,
         nextActor = null
       ] = Array.isArray(result) ? result : [ result ];
