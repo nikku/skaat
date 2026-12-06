@@ -1,5 +1,3 @@
-/* global console */
-
 import {
   AllSuits,
   BidValues,

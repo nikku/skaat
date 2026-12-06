@@ -1,4 +1,4 @@
-/* eslint "no-constant-condition": Off */
+/* eslint "no-constant-condition": "off" */
 
 /**
  * @typedef { import('../types').Card } Card
