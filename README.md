@@ -39,7 +39,8 @@ cards; do not expose it as a player view.
 ## Game loop
 
 An outside controller is responsible to run the game loop. Intially it assigns
-seats to players. For every round it re-seats players, starts a fresh `Game` and forwards actions between players and the game loop.
+seats to players. For every round it re-seats players, starts a fresh `Game` and
+forwards actions between players and the game loop.
 
 Advancing the game yields both observations for players to share as well as the
 requested next thing to do for the loop or a player:
@@ -66,6 +67,27 @@ const {
 
 The game ends when the loop declares `[ 'end' ]`, or when the loop is asked to
 declare a game after all pass (`[ 'ask-declare', null ]`) and declines.
+
+
+## Initialize a Game from an existing position
+
+When constructing a game, pass `state` and its pending `request` to initialize
+from a previously recorded position:
+
+```javascript
+const original = new Game();
+const { request } = original.next('start');
+
+const continued = new Game({}, {
+  state: original.state,
+  request
+});
+
+continued.next('pass', request[1]);
+```
+
+It is your responsibility to ensure `state` and `request` are valid.
+
 
 ## Bots
 

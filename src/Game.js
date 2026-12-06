@@ -39,8 +39,7 @@ import createObservations from './Observations.js';
  *
  * @typedef { {
  *   state: Partial<State>,
- *   initialStep: GameStep,
- *   expectedActor: Player
+ *   request: [ step: GameStep, actor: Player | null ]
  * } } GameInit
  */
 
@@ -51,11 +50,11 @@ import createObservations from './Observations.js';
  */
 export default function Game(options, init) {
 
-  const verbose = options && options.verbose || false;
+  const verbose = options?.verbose || false;
 
   const players = [ 0, 1, 2 ];
 
-  let state = init && init.state || {};
+  let state = init?.state ?? {};
 
   const stateMachine = new StateMachine({
     steps: [
@@ -564,7 +563,7 @@ export default function Game(options, init) {
       [ 'end' ]
     ],
     verbose
-  });
+  }, init?.request);
 
 
   // API ///////////////////////

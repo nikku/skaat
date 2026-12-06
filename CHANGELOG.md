@@ -6,6 +6,7 @@ All notable changes to [skaat](https://github.com/nikku/skaat) are documented he
 
 ___Note:__ Yet to be released changes appear here._
 
+* `FEAT`: allow full initialization from any point ([#13](https://github.com/nikku/skaat/pull/13))
 * `FEAT`: count all matadors, not only Jacks ([#4](https://github.com/nikku/skaat/pull/4))
 * `FEAT`: support pluggable bot strategies
 * `FEAT`: add `Automa.reset()` to reuse bots across games
@@ -31,6 +32,7 @@ ___Note:__ Yet to be released changes appear here._
 
 ### Breaking Changes
 
+* Initialize a game from existing point with `{ state, request }` ([#13](https://github.com/nikku/skaat/pull/13)).
 * `Result.player` identifies the declarer and is `null` for Ramsch variants.
 * Won auctions request `ask-pick-skat` before `ask-declare`; pickup cannot be repeated.
 * Declare Ramsch variants with actor `null` after all-pass, not after a won auction.
